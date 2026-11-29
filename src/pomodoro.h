@@ -8,29 +8,28 @@
 
 #include "store.h"
 
-// The timer and its cycle: work, a short break, and every few work sessions a
-// long one. Each work preset names the break that follows it. Exposed to QML
-// as `pomo`; sound and notifications hang off sessionFinished in main.cpp, so
-// this class stays testable offscreen.
+// The timer walks one routine's cycle: work, a short break, work, and so on
+// for `sessions` work blocks, then a long break, then the cycle starts over.
+// Exposed to QML as `pomo`; sound and notifications hang off sessionFinished
+// in main.cpp, so this class stays testable offscreen.
 class Pomodoro : public QObject {
     Q_OBJECT
-    Q_PROPERTY(QVariantList presets READ presets NOTIFY presetsChanged)
-    Q_PROPERTY(int currentIndex READ currentIndex NOTIFY currentChanged)
-    Q_PROPERTY(QString name READ name NOTIFY currentChanged)
-    Q_PROPERTY(QString kind READ kind NOTIFY currentChanged)
-    Q_PROPERTY(QString color READ color NOTIFY currentChanged)
-    Q_PROPERTY(int duration READ duration NOTIFY currentChanged)
+    Q_PROPERTY(QVariantList routines READ routines NOTIFY routinesChanged)
+    Q_PROPERTY(int routineIndex READ routineIndex NOTIFY phaseChanged)
+    Q_PROPERTY(QString routineName READ routineName NOTIFY phaseChanged)
+    Q_PROPERTY(QString color READ color NOTIFY phaseChanged)
+    Q_PROPERTY(QString phase READ phase NOTIFY phaseChanged)
+    Q_PROPERTY(int session READ session NOTIFY phaseChanged)
+    Q_PROPERTY(int sessions READ sessions NOTIFY phaseChanged)
+    Q_PROPERTY(int duration READ duration NOTIFY phaseChanged)
     Q_PROPERTY(int remainingMs READ remainingMs NOTIFY remainingChanged)
     Q_PROPERTY(bool running READ running NOTIFY runningChanged)
     Q_PROPERTY(bool started READ started NOTIFY runningChanged)
-    Q_PROPERTY(int cycleDone READ cycleDone NOTIFY statsChanged)
-    Q_PROPERTY(int todaySessions READ todaySessions NOTIFY statsChanged)
-    Q_PROPERTY(int todayFocusSeconds READ todayFocusSeconds NOTIFY statsChanged)
-    Q_PROPERTY(int streak READ streak NOTIFY statsChanged)
+    Q_PROPERTY(int todaySessions READ todaySessions NOTIFY historyChanged)
+    Q_PROPERTY(int todayFocusSeconds READ todayFocusSeconds NOTIFY historyChanged)
+    Q_PROPERTY(int streak READ streak NOTIFY historyChanged)
     Q_PROPERTY(bool autoStartBreaks READ autoStartBreaks WRITE setAutoStartBreaks NOTIFY settingsChanged)
     Q_PROPERTY(bool autoStartWork READ autoStartWork WRITE setAutoStartWork NOTIFY settingsChanged)
-    Q_PROPERTY(int longBreakEvery READ longBreakEvery WRITE setLongBreakEvery NOTIFY settingsChanged)
-    Q_PROPERTY(QString longBreak READ longBreak WRITE setLongBreak NOTIFY settingsChanged)
     Q_PROPERTY(double volume READ volume WRITE setVolume NOTIFY settingsChanged)
     Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY settingsChanged)
     Q_PROPERTY(QString saveError READ saveError NOTIFY saveErrorChanged)
@@ -38,62 +37,65 @@ class Pomodoro : public QObject {
 public:
     explicit Pomodoro(Store *store, QObject *parent = nullptr);
 
-    QVariantList presets() const { return m_presets; }
-    int currentIndex() const { return m_index; }
-    QString name() const { return field("name").toString(); }
-    QString kind() const { return field("kind").toString(); }
+    QVariantList routines() const { return m_routines; }
+    int routineIndex() const { return m_index; }
+    QString routineName() const { return field("name").toString(); }
     QString color() const { return field("color").toString(); }
-    int duration() const { return qMax(1, field("minutes").toInt()) * 60; }
+    // "work", "short", or "long".
+    QString phase() const { return m_phase; }
+    // Which work block of the cycle this is, from 1; a break belongs to the
+    // block before it.
+    int session() const { return m_session; }
+    int sessions() const { return qMax(1, field("sessions").toInt()); }
+    int duration() const { return m_duration; }
     int remainingMs() const;
     bool running() const { return m_ticker.isActive(); }
     bool started() const { return running() || m_spentMs > 0; }
-    int cycleDone() const { return m_cycleDone; }
     int todaySessions() const;
     int todayFocusSeconds() const;
     int streak() const;
 
     bool autoStartBreaks() const { return m_config.value("autoStartBreaks").toBool(); }
     bool autoStartWork() const { return m_config.value("autoStartWork").toBool(); }
-    int longBreakEvery() const { return m_config.value("longBreakEvery").toInt(); }
-    QString longBreak() const { return m_config.value("longBreak").toString(); }
     double volume() const { return m_config.value("volume").toDouble(); }
     QString language() const { return m_config.value("language").toString(); }
     QString saveError() const { return m_saveError; }
     void setAutoStartBreaks(bool on) { setSetting("autoStartBreaks", on); }
     void setAutoStartWork(bool on) { setSetting("autoStartWork", on); }
-    void setLongBreakEvery(int count) { setSetting("longBreakEvery", qBound(0, count, 12)); }
-    void setLongBreak(const QString &id) { setSetting("longBreak", id); }
     void setVolume(double volume) { setSetting("volume", qBound(0.0, volume, 1.0)); }
     void setLanguage(const QString &code) { setSetting("language", code); }
 
     Q_INVOKABLE void toggle();
     Q_INVOKABLE void reset();
     Q_INVOKABLE void skip();
-    Q_INVOKABLE void select(int index);
-    // Ends the current session as if its time ran out. The ticker calls it;
+    // Switches routine and starts its cycle from the first work block.
+    Q_INVOKABLE void selectRoutine(int index);
+    // Ends the current phase as if its time ran out. The ticker calls it;
     // tests call it directly instead of waiting 25 minutes.
     Q_INVOKABLE void complete();
 
-    Q_INVOKABLE void updatePreset(int index, const QString &key, const QVariant &value);
-    Q_INVOKABLE void addPreset(const QString &kind);
-    Q_INVOKABLE void removePreset(int index);
+    Q_INVOKABLE void updateRoutine(int index, const QString &key, const QVariant &value);
+    Q_INVOKABLE void addRoutine();
+    Q_INVOKABLE void removeRoutine(int index);
     Q_INVOKABLE int indexOf(const QString &id) const;
+    Q_INVOKABLE QVariantList history(int days) const { return m_store->days(days); }
 
 signals:
-    void presetsChanged();
-    void currentChanged();
+    void routinesChanged();
+    void phaseChanged();
     void remainingChanged();
     void runningChanged();
-    void statsChanged();
+    void historyChanged();
     void settingsChanged();
     void saveErrorChanged();
-    void sessionFinished(const QString &name, const QString &kind, const QString &nextName,
-                         const QString &nextKind, const QString &nextColor, bool nextStarted);
+    void sessionFinished(const QString &phase, const QString &routineName, const QString &nextPhase,
+                         const QString &nextColor, bool nextStarted);
 
 private:
-    QVariant field(const QString &key, int index = -1) const;
-    int nextIndex(bool completedWork) const;
-    void load(int index);
+    QVariant field(const QString &key) const;
+    int minutesFor(const QString &phase) const;
+    void enter(const QString &phase, int session);
+    void advance();
     void start();
     void pause();
     void tick();
@@ -102,10 +104,11 @@ private:
 
     Store *m_store;
     QJsonObject m_config;
-    QVariantList m_presets;
+    QVariantList m_routines;
     int m_index = 0;
-    QString m_lastWork;
-    int m_cycleDone = 0;
+    QString m_phase = "work";
+    int m_session = 1;
+    int m_duration = 0;
     qint64 m_spentMs = 0;
     QElapsedTimer m_clock;
     QTimer m_ticker;

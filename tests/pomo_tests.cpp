@@ -15,13 +15,15 @@ class PomoTests : public QObject {
     Q_OBJECT
 
 private slots:
-    void startsOnTheFirstWorkPreset()
+    void startsOnTheFirstWorkSession()
     {
         QTemporaryDir dir;
         Store store(dir.path() + "/config", dir.path() + "/data");
         Pomodoro pomo(&store);
-        QCOMPARE(pomo.name(), QString("FOCUS"));
-        QCOMPARE(pomo.kind(), QString("work"));
+        QCOMPARE(pomo.routineName(), QString("FOCUS"));
+        QCOMPARE(pomo.phase(), QString("work"));
+        QCOMPARE(pomo.session(), 1);
+        QCOMPARE(pomo.sessions(), 4);
         QCOMPARE(pomo.remainingMs(), 25 * 60 * 1000);
         QVERIFY(!pomo.started());
     }
@@ -47,16 +49,38 @@ private slots:
         QCOMPARE(pomo.remainingMs(), 25 * 60 * 1000);
     }
 
-    void workThenItsOwnBreakThenBackToWork()
+    void cycleRunsWorkBreaksThenLongBreak()
     {
         QTemporaryDir dir;
         Store store(dir.path() + "/config", dir.path() + "/data");
         Pomodoro pomo(&store);
-        pomo.select(pomo.indexOf("deep"));
+        pomo.updateRoutine(0, "sessions", 3);
+
+        QStringList seen;
+        for (int i = 0; i < 6; ++i) {
+            seen << pomo.phase() + QString::number(pomo.session());
+            pomo.complete();
+        }
+        seen << pomo.phase() + QString::number(pomo.session());
+        QCOMPARE(seen, QStringList({"work1", "short1", "work2", "short2", "work3", "long3", "work1"}));
+        QCOMPARE(pomo.todaySessions(), 3);
+    }
+
+    void phasesUseTheRoutineLengths()
+    {
+        QTemporaryDir dir;
+        Store store(dir.path() + "/config", dir.path() + "/data");
+        Pomodoro pomo(&store);
+        pomo.selectRoutine(pomo.indexOf("deep"));
+        QCOMPARE(pomo.duration(), 50 * 60);
         pomo.complete();
-        QCOMPARE(pomo.name(), QString("RESPIRE"));
-        pomo.complete();
-        QCOMPARE(pomo.name(), QString("DEEP WORK"));
+        QCOMPARE(pomo.duration(), 10 * 60);
+        pomo.skip();
+        pomo.skip();
+        pomo.skip();
+        pomo.skip();
+        QCOMPARE(pomo.phase(), QString("long"));
+        QCOMPARE(pomo.duration(), 20 * 60);
     }
 
     void autoStartFollowsTheSettings()
@@ -68,34 +92,16 @@ private slots:
 
         pomo.complete();
         QVERIFY(pomo.running());
-        QCOMPARE(finished.last().at(3).toString(), QString("break"));
-        QCOMPARE(finished.last().at(5).toBool(), true);
+        QCOMPARE(finished.last().at(2).toString(), QString("short"));
+        QCOMPARE(finished.last().at(4).toBool(), true);
 
         pomo.complete();
         QVERIFY(!pomo.running());
-        QCOMPARE(finished.last().at(5).toBool(), false);
+        QCOMPARE(finished.last().at(4).toBool(), false);
 
         pomo.setAutoStartBreaks(false);
         pomo.complete();
         QVERIFY(!pomo.running());
-    }
-
-    void longBreakComesEveryNSessions()
-    {
-        QTemporaryDir dir;
-        Store store(dir.path() + "/config", dir.path() + "/data");
-        Pomodoro pomo(&store);
-        pomo.setLongBreakEvery(2);
-
-        pomo.complete();
-        QCOMPARE(pomo.name(), QString("PAUSE"));
-        pomo.complete();
-        pomo.complete();
-        QCOMPARE(pomo.name(), QString("GRANDE PAUSE"));
-        QCOMPARE(pomo.cycleDone(), 2);
-        pomo.complete();
-        QCOMPARE(pomo.cycleDone(), 0);
-        QCOMPARE(pomo.name(), QString("FOCUS"));
     }
 
     void skippingRecordsNothing()
@@ -104,12 +110,50 @@ private slots:
         Store store(dir.path() + "/config", dir.path() + "/data");
         Pomodoro pomo(&store);
         pomo.skip();
-        QCOMPARE(pomo.kind(), QString("break"));
+        QCOMPARE(pomo.phase(), QString("short"));
         QCOMPARE(pomo.todaySessions(), 0);
-        QCOMPARE(pomo.cycleDone(), 0);
     }
 
-    void finishedWorkIsRecordedAndCounted()
+    void switchingRoutineRestartsTheCycleAndIsRemembered()
+    {
+        QTemporaryDir dir;
+        {
+            Store store(dir.path() + "/config", dir.path() + "/data");
+            Pomodoro pomo(&store);
+            pomo.complete();
+            pomo.selectRoutine(pomo.indexOf("sprint"));
+            QCOMPARE(pomo.phase(), QString("work"));
+            QCOMPARE(pomo.session(), 1);
+            QVERIFY(!pomo.running());
+        }
+        Store store(dir.path() + "/config", dir.path() + "/data");
+        Pomodoro pomo(&store);
+        QCOMPARE(pomo.routineName(), QString("SPRINT"));
+    }
+
+    void historyListsDaysNewestFirst()
+    {
+        QTemporaryDir dir;
+        Store store(dir.path() + "/config", dir.path() + "/data");
+        const QDate today = QDate::currentDate();
+        store.recordSession("FOCUS", "accent", 1500, QDateTime(today, QTime(10, 30)));
+        store.recordSession("DEEP WORK", "#f7768e", 3000, QDateTime(today, QTime(14, 0)));
+        store.recordSession("FOCUS", "accent", 1500, QDateTime(today.addDays(-2), QTime(9, 25)));
+
+        const QVariantList days = store.days(3, today);
+        QCOMPARE(days.size(), 3);
+        const QVariantMap first = days.at(0).toMap();
+        QCOMPARE(first.value("date").toString(), today.toString(Qt::ISODate));
+        QCOMPARE(first.value("seconds").toInt(), 4500);
+        const QVariantMap latest = first.value("sessions").toList().at(0).toMap();
+        QCOMPARE(latest.value("name").toString(), QString("DEEP WORK"));
+        QCOMPARE(latest.value("start").toString(), QString("13:10"));
+        QCOMPARE(latest.value("end").toString(), QString("14:00"));
+        QCOMPARE(days.at(1).toMap().value("sessions").toList().size(), 0);
+        QCOMPARE(days.at(2).toMap().value("sessions").toList().size(), 1);
+    }
+
+    void finishedWorkIsSavedToDisk()
     {
         QTemporaryDir dir;
         {
@@ -131,66 +175,82 @@ private slots:
         Store store(dir.path() + "/config", dir.path() + "/data");
         const QDate today = QDate::currentDate();
         const QTime noon(12, 0);
-        store.recordSession("FOCUS", 1500, QDateTime(today.addDays(-1), noon));
-        store.recordSession("FOCUS", 1500, QDateTime(today.addDays(-2), noon));
-        store.recordSession("FOCUS", 1500, QDateTime(today.addDays(-4), noon));
+        store.recordSession("FOCUS", "accent", 1500, QDateTime(today.addDays(-1), noon));
+        store.recordSession("FOCUS", "accent", 1500, QDateTime(today.addDays(-2), noon));
+        store.recordSession("FOCUS", "accent", 1500, QDateTime(today.addDays(-4), noon));
         QCOMPARE(store.streak(today), 2);
-        store.recordSession("FOCUS", 1500, QDateTime(today, noon));
+        store.recordSession("FOCUS", "accent", 1500, QDateTime(today, noon));
         QCOMPARE(store.streak(today), 3);
     }
 
-    void presetEditsAreSaved()
+    void routineEditsAreSaved()
     {
         QTemporaryDir dir;
         {
             Store store(dir.path() + "/config", dir.path() + "/data");
             Pomodoro pomo(&store);
-            pomo.updatePreset(0, "minutes", 40);
-            pomo.updatePreset(0, "name", "CODE");
+            pomo.updateRoutine(0, "work", 40);
+            pomo.updateRoutine(0, "name", "CODE");
             pomo.setAutoStartWork(true);
             QCOMPARE(pomo.remainingMs(), 40 * 60 * 1000);
         }
         Store store(dir.path() + "/config", dir.path() + "/data");
         Pomodoro pomo(&store);
-        QCOMPARE(pomo.name(), QString("CODE"));
+        QCOMPARE(pomo.routineName(), QString("CODE"));
         QCOMPARE(pomo.duration(), 40 * 60);
         QVERIFY(pomo.autoStartWork());
     }
 
-    void editingTheRunningSessionKeepsItsTime()
+    void editingTheRunningPhaseKeepsItsTime()
     {
         QTemporaryDir dir;
         Store store(dir.path() + "/config", dir.path() + "/data");
         Pomodoro pomo(&store);
         pomo.toggle();
-        pomo.updatePreset(0, "minutes", 10);
+        pomo.updateRoutine(0, "work", 10);
+        QCOMPARE(pomo.duration(), 25 * 60);
         pomo.reset();
         QCOMPARE(pomo.remainingMs(), 10 * 60 * 1000);
     }
 
-    void removingPresetsKeepsTheCurrentOne()
+    void shrinkingTheCycleKeepsTheSessionInRange()
     {
         QTemporaryDir dir;
         Store store(dir.path() + "/config", dir.path() + "/data");
         Pomodoro pomo(&store);
-        pomo.select(pomo.indexOf("short"));
-        pomo.removePreset(0);
-        QCOMPARE(pomo.name(), QString("PAUSE"));
-        while (pomo.presets().size() > 1)
-            pomo.removePreset(0);
-        pomo.removePreset(0);
-        QCOMPARE(pomo.presets().size(), 1);
+        for (int i = 0; i < 4; ++i)
+            pomo.complete();
+        QCOMPARE(pomo.session(), 3);
+        pomo.updateRoutine(0, "sessions", 2);
+        QVERIFY(pomo.session() <= 2);
+        pomo.skip();
+        QCOMPARE(pomo.phase(), QString("long"));
     }
 
-    void brokenConfigFallsBackToDefaults()
+    void removingRoutinesKeepsOne()
+    {
+        QTemporaryDir dir;
+        Store store(dir.path() + "/config", dir.path() + "/data");
+        Pomodoro pomo(&store);
+        pomo.selectRoutine(2);
+        pomo.removeRoutine(0);
+        QCOMPARE(pomo.routineName(), QString("SPRINT"));
+        while (pomo.routines().size() > 1)
+            pomo.removeRoutine(0);
+        pomo.removeRoutine(0);
+        QCOMPARE(pomo.routines().size(), 1);
+    }
+
+    void oldConfigFallsBackToDefaultRoutines()
     {
         QTemporaryDir dir;
         QDir(dir.path()).mkpath("config");
-        write(dir.path() + "/config/config.json", R"({"presets": [], "volume": 0.3})");
+        write(dir.path() + "/config/config.json", R"({"presets": [{"name": "X"}], "longBreakEvery": 2, "volume": 0.3})");
         Store store(dir.path() + "/config", dir.path() + "/data");
         Pomodoro pomo(&store);
-        QCOMPARE(pomo.presets().size(), 5);
+        QCOMPARE(pomo.routines().size(), 3);
         QCOMPARE(pomo.volume(), 0.3);
+        QVERIFY(!store.loadConfig().contains("presets"));
     }
 
     void themeFallsBack()

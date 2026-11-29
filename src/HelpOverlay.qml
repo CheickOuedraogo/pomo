@@ -17,9 +17,10 @@ Rectangle {
         Repeater {
             model: [
                 ["Space", qsTr("Start, pause, or start the next session")],
-                ["R", qsTr("Restart the current session")],
-                ["S", qsTr("Skip to the next session")],
-                ["1 – 9", qsTr("Pick a preset")],
+                ["R", qsTr("Restart the current phase")],
+                ["S", qsTr("Skip to the next phase")],
+                ["1 – 9", qsTr("Pick a routine")],
+                ["H", qsTr("History")],
                 [",", qsTr("Settings")],
                 ["F", qsTr("Full screen")],
                 ["Esc", qsTr("Close")],

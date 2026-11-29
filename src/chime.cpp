@@ -32,12 +32,16 @@ void Chime::preview(const QString &kind, double volume) {
     play(kind == "work" ? m_workEnd : m_breakEnd, volume);
 }
 
-void Chime::sessionFinished(const QString &name, const QString &kind, const QString &nextName, double volume) {
-    preview(kind, volume);
+void Chime::sessionFinished(const QString &phase, const QString &routineName, const QString &nextPhase,
+                            double volume) {
+    preview(phase == "work" ? "work" : "break", volume);
 
     if (QStandardPaths::findExecutable("notify-send").isEmpty())
         return;
-    const QString title = kind == "work" ? tr("%1 done").arg(name) : tr("%1 is over").arg(name);
+    const QString title = phase == "work" ? tr("%1 done").arg(routineName)
+                        : phase == "short" ? tr("Break is over") : tr("Long break is over");
+    const QString next = nextPhase == "work" ? routineName
+                       : nextPhase == "short" ? tr("BREAK") : tr("LONG BREAK");
     QProcess::startDetached("notify-send", {"--app-name=Pomo", "--icon=pomo", "--expire-time=6000",
-                                            title, tr("Next: %1").arg(nextName)});
+                                            title, tr("Next: %1").arg(next)});
 }

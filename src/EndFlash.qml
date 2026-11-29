@@ -21,8 +21,8 @@ Rectangle {
     visible: opacity > 0
     opacity: 0
 
-    function show(finishedName, finishedKind, next, nextColor, started) {
-        doneText = finishedKind === "work" ? qsTr("%1 done").arg(finishedName) : qsTr("%1 is over").arg(finishedName)
+    function show(done, next, nextColor, started) {
+        doneText = done
         nextName = next
         nextStarted = started
         color = nextColor

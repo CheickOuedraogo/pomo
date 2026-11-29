@@ -5,8 +5,9 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QString>
+#include <QVariantList>
 
-// Everything pomo keeps lives in two local files: the settings and presets in
+// Everything pomo keeps lives in two local files: the settings and routines in
 // ~/.config/pomo/config.json, and one line per finished work session in
 // ~/.local/share/pomo/history.json. Tests pass temp directories instead.
 class Store {
@@ -18,12 +19,16 @@ public:
     QString soundsDirectory() const { return m_dataDirectory + "/sounds"; }
 
     // The saved settings, with every missing key filled from the defaults, so
-    // an old or hand-edited file never leaves the app without presets.
+    // an old or hand-edited file never leaves the app without a routine.
     QJsonObject loadConfig() const;
     bool saveConfig(const QJsonObject &config) const;
     static QJsonObject defaultConfig();
 
-    void recordSession(const QString &name, int seconds, const QDateTime &end = QDateTime::currentDateTime());
+    void recordSession(const QString &name, const QString &color, int seconds,
+                       const QDateTime &end = QDateTime::currentDateTime());
+    // The last `count` days, newest first, each with its total and sessions,
+    // including days with none so a chart can show the gaps.
+    QVariantList days(int count, const QDate &today = QDate::currentDate()) const;
     int sessionsOn(const QDate &day) const;
     int focusSecondsOn(const QDate &day) const;
     // Days in a row with at least one session, ending today, or yesterday when

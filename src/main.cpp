@@ -39,8 +39,8 @@ int main(int argc, char *argv[]) {
     Theme theme;
     Chime chime(store.soundsDirectory());
     QObject::connect(&pomo, &Pomodoro::sessionFinished, &chime,
-                     [&](const QString &name, const QString &kind, const QString &nextName) {
-                         chime.sessionFinished(name, kind, nextName, pomo.volume());
+                     [&](const QString &phase, const QString &routineName, const QString &nextPhase) {
+                         chime.sessionFinished(phase, routineName, nextPhase, pomo.volume());
                      });
 
     QQmlApplicationEngine engine;

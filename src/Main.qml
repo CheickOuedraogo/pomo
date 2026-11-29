@@ -8,10 +8,10 @@ ApplicationWindow {
     id: win
     width: 680
     height: 720
-    minimumWidth: 380
-    minimumHeight: 480
+    minimumWidth: 400
+    minimumHeight: 500
     visible: true
-    title: pomo.started ? clock(pomo.remainingMs) + " · " + pomo.name + " — Pomo" : "Pomo"
+    title: pomo.started ? clock(pomo.remainingMs) + " · " + phaseLabel(pomo.phase) + " — Pomo" : "Pomo"
     color: "#0e0e10"
 
     Material.theme: Material.Dark
@@ -19,13 +19,24 @@ ApplicationWindow {
     Material.roundedScale: theme.radius
 
     property bool helpVisible: false
-    readonly property bool typing: settings.opened || quitDialog.opened
-    readonly property color tint: resolve(pomo.color)
+    readonly property bool typing: settings.opened || history.opened || quitDialog.opened || routineMenu.opened
+    readonly property color tint: phaseColor(pomo.phase)
     readonly property real progress: 1 - pomo.remainingMs / (pomo.duration * 1000)
     readonly property string display: "Inter Display"
+    readonly property var routine: pomo.routines[pomo.routineIndex] || {}
 
-    // "accent" in a preset means the Omarchy theme's accent, followed live.
+    // "accent" in a routine means the Omarchy theme's accent, followed live.
     function resolve(raw) { return raw === "accent" || !raw ? theme.accent : raw }
+
+    // Work wears the routine's colour; breaks are always green, the long
+    // break blue, so the phase reads at a glance.
+    function phaseColor(phase) {
+        return phase === "work" ? resolve(pomo.color) : phase === "short" ? "#9ece6a" : "#7dcfff"
+    }
+
+    function phaseLabel(phase) {
+        return phase === "work" ? pomo.routineName : phase === "short" ? qsTr("BREAK") : qsTr("LONG BREAK")
+    }
 
     function clock(ms) {
         const total = Math.ceil(ms / 1000)
@@ -41,6 +52,17 @@ ApplicationWindow {
         return qsTr("%1 h %2").arg(h).arg((m < 10 ? "0" : "") + m)
     }
 
+    // What comes after the current phase, for the line under the cycle.
+    function nextPhase() {
+        if (pomo.phase === "work")
+            return pomo.session >= pomo.sessions ? "long" : "short"
+        return "work"
+    }
+
+    function minutesOf(phase) {
+        return phase === "work" ? routine.work : phase === "short" ? routine.shortBreak : routine.longBreak
+    }
+
     // Space is the main action: it dismisses the end-of-session screen first,
     // and starts the next session when it didn't start on its own.
     function primary() {
@@ -53,8 +75,13 @@ ApplicationWindow {
         pomo.toggle()
     }
 
+    function pickRoutine(index) {
+        flash.dismiss()
+        pomo.selectRoutine(index)
+    }
+
     function quit() {
-        if (pomo.started && pomo.kind === "work")
+        if (pomo.started && pomo.phase === "work")
             quitDialog.open()
         else
             Qt.quit()
@@ -62,8 +89,10 @@ ApplicationWindow {
 
     Connections {
         target: pomo
-        function onSessionFinished(name, kind, nextName, nextKind, nextColor, nextStarted) {
-            flash.show(name, kind, nextName, win.resolve(nextColor), nextStarted)
+        function onSessionFinished(phase, routineName, nextPhase, nextColor, nextStarted) {
+            const done = phase === "work" ? qsTr("%1 done").arg(routineName)
+                       : phase === "short" ? qsTr("Break is over") : qsTr("Long break is over")
+            flash.show(done, win.phaseLabel(nextPhase), win.phaseColor(nextPhase), nextStarted)
             win.alert(0)
         }
     }
@@ -71,6 +100,7 @@ ApplicationWindow {
     Shortcut { sequence: "Space"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: win.primary() }
     Shortcut { sequence: "R"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: pomo.reset() }
     Shortcut { sequence: "S"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: { flash.dismiss(); pomo.skip() } }
+    Shortcut { sequence: "H"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: history.open() }
     Shortcut { sequence: "F"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: win.visibility = win.visibility === Window.FullScreen ? Window.Windowed : Window.FullScreen }
     Shortcut { sequence: "Q"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: win.quit() }
     Shortcut { sequence: "?"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: win.helpVisible = !win.helpVisible }
@@ -81,18 +111,19 @@ ApplicationWindow {
             if (flash.shown) flash.dismiss()
             else if (win.helpVisible) win.helpVisible = false
             else if (settings.opened) settings.close()
+            else if (history.opened) history.close()
             else if (win.visibility === Window.FullScreen) win.visibility = Window.Windowed
         }
     }
-    Shortcut { sequence: "1"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: { flash.dismiss(); pomo.select(0) } }
-    Shortcut { sequence: "2"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: { flash.dismiss(); pomo.select(1) } }
-    Shortcut { sequence: "3"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: { flash.dismiss(); pomo.select(2) } }
-    Shortcut { sequence: "4"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: { flash.dismiss(); pomo.select(3) } }
-    Shortcut { sequence: "5"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: { flash.dismiss(); pomo.select(4) } }
-    Shortcut { sequence: "6"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: { flash.dismiss(); pomo.select(5) } }
-    Shortcut { sequence: "7"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: { flash.dismiss(); pomo.select(6) } }
-    Shortcut { sequence: "8"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: { flash.dismiss(); pomo.select(7) } }
-    Shortcut { sequence: "9"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: { flash.dismiss(); pomo.select(8) } }
+    Shortcut { sequence: "1"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: win.pickRoutine(0) }
+    Shortcut { sequence: "2"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: win.pickRoutine(1) }
+    Shortcut { sequence: "3"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: win.pickRoutine(2) }
+    Shortcut { sequence: "4"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: win.pickRoutine(3) }
+    Shortcut { sequence: "5"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: win.pickRoutine(4) }
+    Shortcut { sequence: "6"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: win.pickRoutine(5) }
+    Shortcut { sequence: "7"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: win.pickRoutine(6) }
+    Shortcut { sequence: "8"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: win.pickRoutine(7) }
+    Shortcut { sequence: "9"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: win.pickRoutine(8) }
 
     // Right-to-left languages mirror the window; the Translator sets the
     // application's layout direction.
@@ -101,8 +132,8 @@ ApplicationWindow {
         LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
         LayoutMirroring.childrenInherit: true
 
-        // A soft glow in the session's color that breathes while the clock
-        // runs, slower and dimmer during breaks.
+        // A soft glow in the phase's color that breathes while the clock
+        // runs, slower during breaks.
         Shape {
             id: glow
             anchors.fill: parent
@@ -112,8 +143,8 @@ ApplicationWindow {
             SequentialAnimation on breath {
                 running: pomo.running
                 loops: Animation.Infinite
-                NumberAnimation { to: 1.18; duration: pomo.kind === "work" ? 3200 : 5000; easing.type: Easing.InOutSine }
-                NumberAnimation { to: 1; duration: pomo.kind === "work" ? 3200 : 5000; easing.type: Easing.InOutSine }
+                NumberAnimation { to: 1.18; duration: pomo.phase === "work" ? 3200 : 5000; easing.type: Easing.InOutSine }
+                NumberAnimation { to: 1; duration: pomo.phase === "work" ? 3200 : 5000; easing.type: Easing.InOutSine }
             }
             ShapePath {
                 strokeWidth: -1
@@ -122,7 +153,7 @@ ApplicationWindow {
                     focalX: centerX; focalY: centerY
                     centerRadius: Math.max(glow.width, glow.height) * 0.55 * glow.breath
                     focalRadius: 0
-                    GradientStop { position: 0; color: Qt.alpha(win.tint, pomo.kind === "work" ? 0.20 : 0.14) }
+                    GradientStop { position: 0; color: Qt.alpha(win.tint, pomo.phase === "work" ? 0.20 : 0.14) }
                     GradientStop { position: 0.6; color: Qt.alpha(win.tint, 0.04) }
                     GradientStop { position: 1; color: "transparent" }
                 }
@@ -130,11 +161,11 @@ ApplicationWindow {
             }
         }
 
-        // Today's numbers on the left, settings and help on the right.
+        // Today's numbers on the left, history, settings and help on the right.
         RowLayout {
             id: topBar
-            anchors { top: parent.top; left: parent.left; right: parent.right; margins: 18 }
-            spacing: 12
+            anchors { top: parent.top; left: parent.left; right: parent.right; margins: 14; leftMargin: 18 }
+            spacing: 4
 
             Label {
                 Layout.fillWidth: true
@@ -145,18 +176,9 @@ ApplicationWindow {
                     : qsTr("%n sessions", "", pomo.todaySessions) + "  ·  " + win.focusTime(pomo.todayFocusSeconds)
                       + (pomo.streak > 1 ? "  ·  " + qsTr("%n-day streak", "", pomo.streak) : "")
             }
-            ToolButton {
-                text: qsTr("Settings")
-                font.pixelSize: 13
-                flat: true
-                onClicked: settings.open()
-            }
-            ToolButton {
-                text: "?"
-                font.pixelSize: 15
-                flat: true
-                onClicked: win.helpVisible = true
-            }
+            ToolButton { text: qsTr("History"); font.pixelSize: 13; onClicked: history.open() }
+            ToolButton { text: qsTr("Settings"); font.pixelSize: 13; onClicked: settings.open() }
+            ToolButton { text: "?"; font.pixelSize: 15; onClicked: win.helpVisible = true }
         }
 
         Label {
@@ -168,11 +190,11 @@ ApplicationWindow {
             font.pixelSize: 13
         }
 
-        // The name, the ring, and the dots share whatever height is left
-        // between the top bar and the presets.
+        // The name and the ring share whatever height is left between the
+        // top bar and the cycle.
         Item {
             id: stage
-            anchors { top: problem.visible ? problem.bottom : topBar.bottom; bottom: chips.top; left: parent.left; right: parent.right; margins: 12 }
+            anchors { top: problem.visible ? problem.bottom : topBar.bottom; bottom: footer.top; left: parent.left; right: parent.right; margins: 12 }
         }
 
         ColumnLayout {
@@ -180,14 +202,14 @@ ApplicationWindow {
             width: stage.width - 24
             spacing: Math.min(stage.height * 0.04, 22)
 
-            // The session's name, as big as the window allows.
+            // The phase's name, as big as the window allows.
             Text {
                 id: nameLabel
                 Layout.fillWidth: true
                 Layout.preferredHeight: Math.min(win.width * 0.13, stage.height * 0.15, 96)
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
-                text: pomo.name
+                text: win.phaseLabel(pomo.phase)
                 color: win.tint
                 font.family: win.display
                 font.weight: Font.Black
@@ -201,7 +223,7 @@ ApplicationWindow {
             Item {
                 id: ring
                 Layout.alignment: Qt.AlignHCenter
-                Layout.preferredWidth: Math.max(120, Math.min(win.width * 0.74, stage.height - nameLabel.height - 60))
+                Layout.preferredWidth: Math.max(120, Math.min(win.width * 0.74, stage.height - nameLabel.height - 40))
                 Layout.preferredHeight: Layout.preferredWidth
 
                 TimerRing {
@@ -223,6 +245,16 @@ ApplicationWindow {
 
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
+                        text: pomo.phase === "work" ? qsTr("SESSION %1 / %2").arg(pomo.session).arg(pomo.sessions)
+                            : pomo.phase === "short" ? qsTr("AFTER SESSION %1 / %2").arg(pomo.session).arg(pomo.sessions)
+                            : qsTr("CYCLE COMPLETE")
+                        color: Qt.alpha(win.tint, 0.85)
+                        font.pixelSize: Math.max(11, Math.round(ring.width * 0.04))
+                        font.weight: Font.Bold
+                        font.letterSpacing: 2
+                    }
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
                         text: win.clock(pomo.remainingMs)
                         color: "#f2f3f5"
                         font.family: win.display
@@ -234,80 +266,106 @@ ApplicationWindow {
                     }
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        text: pomo.running ? "" : pomo.started ? qsTr("Paused") : qsTr("Space to start")
+                        text: pomo.running ? " " : pomo.started ? qsTr("Paused") : qsTr("Space to start")
                         color: "#8a8f98"
                         font.pixelSize: Math.max(12, Math.round(ring.width * 0.045))
                         font.letterSpacing: 1
                     }
                 }
             }
-
-            // One dot per work session before the long break.
-            Row {
-                Layout.alignment: Qt.AlignHCenter
-                spacing: 10
-                visible: pomo.longBreakEvery > 0
-                Repeater {
-                    model: pomo.longBreakEvery
-                    Rectangle {
-                        required property int index
-                        width: 10; height: 10; radius: 5
-                        color: index < pomo.cycleDone ? win.tint : "transparent"
-                        border.color: index < pomo.cycleDone ? win.tint : "#3a3d44"
-                        border.width: 1.5
-                        Behavior on color { ColorAnimation { duration: 400 } }
-                    }
-                }
-            }
         }
 
-        // The presets, numbered like their shortcuts.
-        Flow {
-            id: chips
-            anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter; bottomMargin: 20 }
-            // A Flow takes its width from outside, so measure the chips to
-            // keep a single centred line when they fit.
-            readonly property real total: {
-                let w = -spacing
-                for (const child of children)
-                    if (child.width > 0)
-                        w += child.width + spacing
-                return w
-            }
-            width: Math.min(total, parent.width - 32)
-            spacing: 6
-            Repeater {
-                model: pomo.presets.length
+        // The routine on the left, what's next on the right, and the whole
+        // cycle underneath.
+        ColumnLayout {
+            id: footer
+            anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter; bottomMargin: 22 }
+            width: Math.min(parent.width - 40, 620)
+            spacing: 10
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 12
+
                 Rectangle {
-                    id: chip
-                    required property int index
-                    readonly property var preset: pomo.presets[index]
-                    readonly property bool current: index === pomo.currentIndex
-                    readonly property color chipColor: win.resolve(preset.color)
-                    width: chipLabel.implicitWidth + 20
-                    height: 32
-                    radius: Math.min(theme.radius, 16)
-                    color: current ? Qt.alpha(chipColor, 0.18) : chipMouse.containsMouse ? "#1c1d22" : "transparent"
-                    border.color: current ? Qt.alpha(chipColor, 0.6) : "#26282e"
-                    Text {
-                        id: chipLabel
+                    id: routineChip
+                    implicitWidth: chipRow.implicitWidth + 24
+                    implicitHeight: 34
+                    radius: Math.min(theme.radius, 17)
+                    color: chipMouse.containsMouse || routineMenu.opened ? "#1c1d22" : "transparent"
+                    border.color: "#2a2c33"
+
+                    Row {
+                        id: chipRow
                         anchors.centerIn: parent
-                        textFormat: Text.StyledText
-                        text: (chip.index < 9 ? "<font color='#5c6068'>" + (chip.index + 1) + "</font>  " : "")
-                              + chip.preset.name + "  <font color='#5c6068'>" + chip.preset.minutes + "′</font>"
-                        color: chip.current ? chip.chipColor : "#b6bac2"
-                        font.pixelSize: 13
-                        font.weight: Font.DemiBold
+                        spacing: 8
+                        Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 8; height: 8; radius: 4; color: win.resolve(pomo.color) }
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: pomo.routineName
+                            color: "#e6e7ea"
+                            font.pixelSize: 13
+                            font.weight: Font.Bold
+                        }
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: win.routine.work + "′ · " + win.routine.shortBreak + "′ · " + win.routine.longBreak + "′  ×" + pomo.sessions
+                            color: "#6c7079"
+                            font.pixelSize: 12
+                        }
+                        Text { anchors.verticalCenter: parent.verticalCenter; text: "▾"; color: "#6c7079"; font.pixelSize: 11 }
                     }
                     MouseArea {
                         id: chipMouse
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: { flash.dismiss(); pomo.select(chip.index) }
+                        onClicked: routineMenu.popup(routineChip, 0, -routineMenu.implicitHeight - 6)
                     }
                 }
+
+                Item { Layout.fillWidth: true }
+
+                Label {
+                    readonly property string next: win.nextPhase()
+                    text: qsTr("Next: %1 · %2").arg(win.phaseLabel(next)).arg(qsTr("%1 min").arg(win.minutesOf(next)))
+                    color: "#8a8f98"
+                    font.pixelSize: 12
+                    elide: Text.ElideLeft
+                    Layout.maximumWidth: footer.width - routineChip.width - 20
+                }
             }
+
+            CycleBar {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 10
+                sessions: pomo.sessions
+                session: pomo.session
+                phase: pomo.phase
+                progress: win.progress
+                work: win.routine.work || 1
+                shortBreak: win.routine.shortBreak || 1
+                longBreak: win.routine.longBreak || 1
+                colorFor: phase => win.phaseColor(phase)
+            }
+        }
+
+        Menu {
+            id: routineMenu
+            Repeater {
+                model: pomo.routines
+                MenuItem {
+                    required property var modelData
+                    required property int index
+                    text: (index < 9 ? (index + 1) + "   " : "") + modelData.name + "   "
+                          + modelData.work + "′ · " + modelData.shortBreak + "′ · " + modelData.longBreak + "′  ×" + modelData.sessions
+                    checkable: true
+                    checked: index === pomo.routineIndex
+                    onTriggered: win.pickRoutine(index)
+                }
+            }
+            MenuSeparator {}
+            MenuItem { text: qsTr("Edit routines…"); onTriggered: settings.open() }
         }
 
         EndFlash {
@@ -326,9 +384,17 @@ ApplicationWindow {
 
     SettingsPanel {
         id: settings
-        width: Math.min(win.width * 0.92, 460)
+        width: Math.min(win.width * 0.92, 480)
         height: win.height
         resolve: win.resolve
+    }
+
+    HistoryPanel {
+        id: history
+        width: Math.min(win.width * 0.92, 480)
+        height: win.height
+        resolve: win.resolve
+        formatDuration: win.focusTime
     }
 
     Dialog {
@@ -337,7 +403,7 @@ ApplicationWindow {
         width: Math.min(420, win.width - 40)
         modal: true
         title: qsTr("Quit during a session?")
-        Label { width: parent.width; wrapMode: Text.Wrap; text: qsTr("The time spent on %1 won't be saved.").arg(pomo.name) }
+        Label { width: parent.width; wrapMode: Text.Wrap; text: qsTr("The time spent on %1 won't be saved.").arg(pomo.routineName) }
         standardButtons: Dialog.Cancel | Dialog.Yes
         onAccepted: Qt.quit()
     }

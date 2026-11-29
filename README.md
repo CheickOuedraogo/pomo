@@ -13,27 +13,38 @@ Tout reste en local, sans compte ni réseau.
 | Touche  | Action                                          |
 |---------|-------------------------------------------------|
 | `Space` | Démarrer, mettre en pause, lancer la suite      |
-| `R`     | Recommencer la session                          |
-| `S`     | Passer à la session suivante                    |
-| `1`–`9` | Choisir un preset                               |
+| `R`     | Recommencer l'étape en cours                    |
+| `S`     | Passer à l'étape suivante                       |
+| `1`–`9` | Choisir une routine                             |
+| `H`     | Historique                                      |
 | `,`     | Réglages                                        |
 | `F`     | Plein écran                                     |
 | `Esc`   | Fermer                                          |
 | `?`     | Raccourcis                                      |
 | `Q`     | Quitter                                         |
 
-## Le cycle
+## Routines
 
-Chaque preset de travail indique la pause qui le suit (FOCUS → PAUSE,
-DEEP WORK → RESPIRE), et toutes les N sessions c'est la grande pause. Les
-pauses peuvent démarrer seules, et le travail peut reprendre seul après une
-pause. Les deux options se règlent séparément.
+Une routine, c'est un cycle complet : une durée de travail, une pause, une
+grande pause et un nombre de sessions. Avec FOCUS (25 / 5 / 15, ×4) :
+
+travail 1 → pause → travail 2 → pause → travail 3 → pause → travail 4 → grande pause
+
+La frise en bas de la fenêtre montre ce cycle, chaque bloc aussi large que sa
+durée. Le menu de la routine (ou `1`–`9`) en change, et les réglages (`,`) les
+modifient. Les pauses peuvent démarrer seules, et le travail peut reprendre
+seul après une pause.
+
+## Historique
+
+`H` ouvre les 7 derniers jours en barres, puis chaque session de travail
+terminée des 30 derniers jours, avec ses heures de début et de fin.
 
 ## Fichiers
 
 | Fichier                          | Contenu                               |
 |----------------------------------|---------------------------------------|
-| `~/.config/pomo/config.json`     | Presets et réglages                   |
+| `~/.config/pomo/config.json`     | Routines et réglages                  |
 | `~/.local/share/pomo/history.json` | Sessions de travail terminées       |
 | `~/.local/share/pomo/sounds/`    | `work-end.wav`, `break-end.wav` perso |
 

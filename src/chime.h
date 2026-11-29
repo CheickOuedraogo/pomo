@@ -16,7 +16,7 @@ public:
 
     QString problem() const { return m_problem; }
 
-    void sessionFinished(const QString &name, const QString &kind, const QString &nextName, double volume);
+    void sessionFinished(const QString &phase, const QString &routineName, const QString &nextPhase, double volume);
     Q_INVOKABLE void preview(const QString &kind, double volume);
 
 signals:
