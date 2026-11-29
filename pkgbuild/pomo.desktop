@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Pomo
+Comment=Pomodoro timer
+Comment[fr]=Minuteur pomodoro
+Exec=pomo
+Icon=pomo
+Terminal=false
+Categories=Utility;
+Keywords=pomodoro;timer;focus;minuteur;
+StartupWMClass=pomo

@@ -1,0 +1,13 @@
+<RCC>
+    <qresource prefix="/">
+        <file alias="Main.qml">Main.qml</file>
+        <file alias="TimerRing.qml">TimerRing.qml</file>
+        <file alias="EndFlash.qml">EndFlash.qml</file>
+        <file alias="HelpOverlay.qml">HelpOverlay.qml</file>
+        <file alias="SettingsPanel.qml">SettingsPanel.qml</file>
+        <file alias="sounds/work-end.wav">sounds/work-end.wav</file>
+        <file alias="sounds/break-end.wav">sounds/break-end.wav</file>
+        <file alias="i18n/en.json">i18n/en.json</file>
+        <file alias="i18n/fr.json">i18n/fr.json</file>
+    </qresource>
+</RCC>

@@ -1,0 +1,39 @@
+#pragma once
+
+#include <QDate>
+#include <QDateTime>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QString>
+
+// Everything pomo keeps lives in two local files: the settings and presets in
+// ~/.config/pomo/config.json, and one line per finished work session in
+// ~/.local/share/pomo/history.json. Tests pass temp directories instead.
+class Store {
+public:
+    explicit Store(const QString &configDirectory = {}, const QString &dataDirectory = {});
+
+    QString configPath() const { return m_configDirectory + "/config.json"; }
+    QString historyPath() const { return m_dataDirectory + "/history.json"; }
+    QString soundsDirectory() const { return m_dataDirectory + "/sounds"; }
+
+    // The saved settings, with every missing key filled from the defaults, so
+    // an old or hand-edited file never leaves the app without presets.
+    QJsonObject loadConfig() const;
+    bool saveConfig(const QJsonObject &config) const;
+    static QJsonObject defaultConfig();
+
+    void recordSession(const QString &name, int seconds, const QDateTime &end = QDateTime::currentDateTime());
+    int sessionsOn(const QDate &day) const;
+    int focusSecondsOn(const QDate &day) const;
+    // Days in a row with at least one session, ending today, or yesterday when
+    // today has none yet, so the streak doesn't read 0 every morning.
+    int streak(const QDate &today = QDate::currentDate()) const;
+
+private:
+    static bool writeAtomically(const QString &path, const QByteArray &data);
+
+    QString m_configDirectory;
+    QString m_dataDirectory;
+    QJsonArray m_history;
+};
