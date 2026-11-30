@@ -8,6 +8,18 @@ s'affiche et la fenêtre se remplit de la couleur de la session suivante.
 
 Tout reste en local, sans compte ni réseau.
 
+## Installation
+
+Sur Arch Linux ou Omarchy (x86_64), télécharger le paquet `.pkg.tar.zst` de la
+[dernière version](https://github.com/CheickOuedraogo/pomo/releases/latest),
+puis l'installer :
+
+```sh
+sudo pacman -U pomo-*-x86_64.pkg.tar.zst
+```
+
+Pour compiler depuis les sources, voir [Développement](#développement).
+
 ## Raccourcis
 
 | Touche  | Action                                          |
