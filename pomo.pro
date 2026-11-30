@@ -6,6 +6,7 @@ TEMPLATE = app
 
 HEADERS += \
     src/chime.h \
+    src/gallery.h \
     src/pomodoro.h \
     src/store.h \
     src/theme.h \
@@ -14,6 +15,7 @@ HEADERS += \
 SOURCES += \
     src/main.cpp \
     src/chime.cpp \
+    src/gallery.cpp \
     src/pomodoro.cpp \
     src/store.cpp \
     src/theme.cpp \

@@ -30,6 +30,9 @@ Pour compiler depuis les sources, voir [Développement](#développement).
 | `R`     | Recommencer l'étape en cours                    |
 | `S`     | Passer à l'étape suivante                       |
 | `1`–`9` | Choisir une routine                             |
+| `I`     | Mode image                                      |
+| `←` `→` | Image précédente ou suivante                    |
+| `P`     | Garder l'image affichée                         |
 | `H`     | Historique                                      |
 | `,`     | Réglages                                        |
 | `F`     | Plein écran                                     |
@@ -49,10 +52,23 @@ durée. Le menu de la routine (ou `1`–`9`) en change, et les réglages (`,`) l
 modifient. Les pauses peuvent démarrer seules, et le travail peut reprendre
 seul après une pause.
 
+## Mode image
+
+`I` remplace l'anneau par une grande image. Les images viennent du dossier
+`pomo` de ton dossier d'images, ou d'un autre choisi dans les réglages,
+sous-dossiers compris. Elles défilent seules (ou à chaque session), et se
+changent aussi aux flèches, à la molette ou avec les boutons sur les côtés.
+Celles d'un sous-dossier `pauses` sont réservées aux pauses.
+
+Les réglages permettent aussi de rogner ou non l'image, de poser le chrono
+dessus, et de la révéler peu à peu : floue au début de la session, nette à la fin.
+
 ## Historique
 
-`H` ouvre les 7 derniers jours en barres, puis chaque session de travail
-terminée des 30 derniers jours, avec ses heures de début et de fin.
+`H` ouvre les totaux et records sur 7 jours, 30 jours, un an ou depuis le
+début, les 7 derniers jours en barres, un calendrier de 20 semaines, la
+répartition par routine et la liste des sessions. Une session notée par erreur
+se supprime avec `✕` (deux clics), et tout s'exporte en CSV dans les documents.
 
 ## Fichiers
 

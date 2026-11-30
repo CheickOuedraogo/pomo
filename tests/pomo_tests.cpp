@@ -6,6 +6,7 @@
 #include <QTemporaryDir>
 #include <QtTest>
 
+#include "gallery.h"
 #include "pomodoro.h"
 #include "store.h"
 #include "theme.h"
@@ -251,6 +252,116 @@ private slots:
         QCOMPARE(pomo.routines().size(), 3);
         QCOMPARE(pomo.volume(), 0.3);
         QVERIFY(!store.loadConfig().contains("presets"));
+    }
+
+    void statsCoverTotalsRecordsAndRoutines()
+    {
+        QTemporaryDir dir;
+        Store store(dir.path() + "/config", dir.path() + "/data");
+        const QDate today(2026, 3, 18);
+        auto record = [&](int daysAgo, const char *name, int seconds) {
+            store.recordSession(name, "accent", seconds, QDateTime(today.addDays(-daysAgo), QTime(12, 0)));
+        };
+        for (int daysAgo : {42, 41, 40})
+            record(daysAgo, "DEEP", 3000);
+        record(1, "FOCUS", 1500);
+        record(0, "FOCUS", 1500);
+        record(0, "DEEP", 3000);
+
+        const QVariantMap month = store.stats(30, today);
+        QCOMPARE(month.value("sessions").toInt(), 3);
+        QCOMPARE(month.value("seconds").toInt(), 6000);
+        QCOMPARE(month.value("activeDays").toInt(), 2);
+        QCOMPARE(month.value("average").toInt(), 3000);
+        QCOMPARE(month.value("bestSeconds").toInt(), 4500);
+        QCOMPARE(month.value("streak").toInt(), 2);
+        QCOMPARE(month.value("longestStreak").toInt(), 3);
+        QCOMPARE(month.value("routines").toList().at(0).toMap().value("name").toString(), QString("DEEP"));
+        // 19 whole weeks, then Monday to Wednesday.
+        QCOMPARE(month.value("heat").toList().size(), 19 * 7 + 3);
+        QCOMPARE(store.stats(0, today).value("sessions").toInt(), 6);
+    }
+
+    void removingAndExportingSessions()
+    {
+        QTemporaryDir dir;
+        Store store(dir.path() + "/config", dir.path() + "/data");
+        const QDate day(2026, 3, 18);
+        store.recordSession("A", "accent", 1500, QDateTime(day, QTime(10, 0)));
+        store.recordSession("B \"x\", y", "accent", 1500, QDateTime(day, QTime(11, 0)));
+        QVERIFY(!store.removeSession(2));
+        QVERIFY(store.removeSession(0));
+        QCOMPARE(Store(dir.path() + "/config", dir.path() + "/data").sessionsOn(day), 1);
+
+        QVERIFY(store.exportCsv(dir.path() + "/out.csv"));
+        QFile file(dir.path() + "/out.csv");
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QCOMPARE(file.readAll(), QByteArray("date,start,end,minutes,routine\n"
+                                            "2026-03-18,10:35,11:00,25,\"B \"\"x\"\", y\"\n"));
+    }
+
+    void imageOptionsKeepTheirDefaults()
+    {
+        QTemporaryDir dir;
+        {
+            Store store(dir.path() + "/config", dir.path() + "/data");
+            Pomodoro pomo(&store);
+            pomo.setImageOption("enabled", true);
+        }
+        write(dir.path() + "/config/config.json", R"({"images": {"enabled": true}})");
+        Store store(dir.path() + "/config", dir.path() + "/data");
+        Pomodoro pomo(&store);
+        QVERIFY(pomo.images().value("enabled").toBool());
+        QCOMPARE(pomo.images().value("interval").toInt(), 60);
+    }
+
+    void gallerySwitchesPicturesAndUsesBreakFolder()
+    {
+        QTemporaryDir dir;
+        QDir(dir.path()).mkpath("pauses");
+        QDir(dir.path()).mkpath("nature");
+        write(dir.path() + "/a.png", "x");
+        write(dir.path() + "/nature/b.jpg", "x");
+        write(dir.path() + "/pauses/c.png", "x");
+        write(dir.path() + "/notes.txt", "x");
+
+        Gallery gallery;
+        gallery.configure(true, dir.path(), false, 0);
+        QCOMPARE(gallery.count(), 2);
+        QCOMPARE(gallery.current().fileName(), QString("a.png"));
+        gallery.next();
+        QCOMPARE(gallery.current().fileName(), QString("b.jpg"));
+        gallery.next();
+        QCOMPARE(gallery.current().fileName(), QString("a.png"));
+        gallery.previous();
+        QCOMPARE(gallery.position(), 2);
+
+        gallery.setOnBreak(true);
+        QCOMPARE(gallery.current().fileName(), QString("c.png"));
+        gallery.setOnBreak(false);
+        QCOMPARE(gallery.current().fileName(), QString("b.jpg"));
+
+        gallery.newSession();
+        QCOMPARE(gallery.current().fileName(), QString("a.png"));
+        gallery.togglePin();
+        gallery.newSession();
+        QCOMPARE(gallery.current().fileName(), QString("a.png"));
+
+        write(dir.path() + "/0.png", "x");
+        gallery.rescan();
+        QCOMPARE(gallery.count(), 3);
+        QCOMPARE(gallery.current().fileName(), QString("a.png"));
+    }
+
+    void emptyGalleryHasNoPicture()
+    {
+        QTemporaryDir dir;
+        Gallery gallery;
+        gallery.configure(true, dir.path(), true, 30);
+        gallery.next();
+        QCOMPARE(gallery.count(), 0);
+        QCOMPARE(gallery.position(), 0);
+        QVERIFY(gallery.current().isEmpty());
     }
 
     void themeFallsBack()

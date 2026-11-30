@@ -8,6 +8,7 @@
 #include <QUrl>
 
 #include "chime.h"
+#include "gallery.h"
 #include "pomodoro.h"
 #include "store.h"
 #include "theme.h"
@@ -16,7 +17,7 @@
 int main(int argc, char *argv[]) {
     QGuiApplication app(argc, argv);
     app.setApplicationName("pomo");
-    app.setApplicationVersion("0.1.0");
+    app.setApplicationVersion("0.2.0");
 
     // Matches the window to pomo.desktop, so the compositor (Wayland app_id)
     // and the launcher pick up the installed icon.
@@ -43,6 +44,18 @@ int main(int argc, char *argv[]) {
                          chime.sessionFinished(phase, routineName, nextPhase, pomo.volume());
                      });
 
+    Gallery gallery;
+    auto configureGallery = [&] {
+        const QVariantMap images = pomo.images();
+        gallery.configure(images.value("enabled").toBool(), images.value("folder").toString(),
+                          images.value("shuffle").toBool(), images.value("interval").toInt());
+    };
+    configureGallery();
+    QObject::connect(&pomo, &Pomodoro::settingsChanged, &gallery, configureGallery);
+    QObject::connect(&pomo, &Pomodoro::phaseChanged, &gallery,
+                     [&] { gallery.setOnBreak(pomo.phase() != "work"); });
+    QObject::connect(&pomo, &Pomodoro::sessionFinished, &gallery, &Gallery::newSession);
+
     QQmlApplicationEngine engine;
     QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
     QObject::connect(&pomo, &Pomodoro::settingsChanged, &translator,
@@ -51,6 +64,7 @@ int main(int argc, char *argv[]) {
     engine.rootContext()->setContextProperty("theme", &theme);
     engine.rootContext()->setContextProperty("pomo", &pomo);
     engine.rootContext()->setContextProperty("chime", &chime);
+    engine.rootContext()->setContextProperty("gallery", &gallery);
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())
         return 1;

@@ -5,6 +5,7 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QString>
+#include <QVariantMap>
 #include <QVariantList>
 
 // Everything pomo keeps lives in two local files: the settings and routines in
@@ -34,6 +35,13 @@ public:
     // Days in a row with at least one session, ending today, or yesterday when
     // today has none yet, so the streak doesn't read 0 every morning.
     int streak(const QDate &today = QDate::currentDate()) const;
+    // Totals, records, the split by routine and the sessions of the last
+    // `period` days (0 for everything), plus `heatWeeks` weeks of daily totals.
+    QVariantMap stats(int period, const QDate &today = QDate::currentDate()) const;
+    static constexpr int heatWeeks = 20;
+    // `id` is the one stats() gave the session.
+    bool removeSession(int id);
+    bool exportCsv(const QString &path) const;
 
 private:
     static bool writeAtomically(const QString &path, const QByteArray &data);

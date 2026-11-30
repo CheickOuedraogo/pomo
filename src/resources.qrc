@@ -7,6 +7,7 @@
         <file alias="SettingsPanel.qml">SettingsPanel.qml</file>
         <file alias="CycleBar.qml">CycleBar.qml</file>
         <file alias="HistoryPanel.qml">HistoryPanel.qml</file>
+        <file alias="ImageStage.qml">ImageStage.qml</file>
         <file alias="sounds/work-end.wav">sounds/work-end.wav</file>
         <file alias="sounds/break-end.wav">sounds/break-end.wav</file>
         <file alias="i18n/en.json">i18n/en.json</file>

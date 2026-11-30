@@ -2,6 +2,7 @@
 
 #include <QDate>
 #include <QJsonArray>
+#include <QStandardPaths>
 #include <QUuid>
 
 Pomodoro::Pomodoro(Store *store, QObject *parent) : QObject(parent), m_store(store) {
@@ -168,6 +169,23 @@ void Pomodoro::removeRoutine(int index) {
         --m_index;
         emit phaseChanged();
     }
+}
+
+void Pomodoro::setImageOption(const QString &key, const QVariant &value) {
+    QJsonObject images = m_config.value("images").toObject();
+    images[key] = QJsonValue::fromVariant(value);
+    setSetting("images", images);
+}
+
+void Pomodoro::removeSession(int id) {
+    if (m_store->removeSession(id))
+        emit historyChanged();
+}
+
+QString Pomodoro::exportHistory() const {
+    const QString path = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)
+        + "/pomo-history.csv";
+    return m_store->exportCsv(path) ? path : QString();
 }
 
 void Pomodoro::setSetting(const QString &key, const QJsonValue &value) {

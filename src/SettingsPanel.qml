@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Material
+import QtQuick.Dialogs
 import QtQuick.Layouts
 
 // Everything here saves as soon as it changes; there's no Save button.
@@ -43,6 +44,12 @@ Drawer {
             }
             Label { text: length.suffix; color: "#8a8f98"; Layout.preferredWidth: 52 }
         }
+    }
+
+    FolderDialog {
+        id: folderDialog
+        title: qsTr("Folder of pictures")
+        onAccepted: pomo.setImageOption("folder", decodeURIComponent(selectedFolder.toString().replace(/^file:\/\//, "")))
     }
 
     ScrollView {
@@ -187,6 +194,85 @@ Drawer {
                     text: qsTr("Start work automatically after a break")
                     checked: pomo.autoStartWork
                     onToggled: pomo.autoStartWork = checked
+                }
+
+                SectionTitle { text: qsTr("PICTURES") }
+                Switch {
+                    Layout.fillWidth: true
+                    text: qsTr("Image mode")
+                    checked: pomo.images.enabled === true
+                    onToggled: pomo.setImageOption("enabled", checked)
+                }
+                Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WrapAnywhere
+                    color: "#8a8f98"
+                    font.pixelSize: 12
+                    text: pomo.images.folder || gallery.folder || qsTr("Default folder: pomo, in your pictures")
+                }
+                RowLayout {
+                    Button { text: qsTr("Choose folder…"); flat: true; onClicked: folderDialog.open() }
+                    Button {
+                        text: qsTr("Open folder")
+                        flat: true
+                        enabled: pomo.images.enabled === true
+                        onClicked: Qt.openUrlExternally(gallery.folderUrl)
+                    }
+                    Button {
+                        text: qsTr("Default")
+                        flat: true
+                        visible: !!pomo.images.folder
+                        onClicked: pomo.setImageOption("folder", "")
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Label { text: qsTr("Change picture") }
+                    ComboBox {
+                        Layout.fillWidth: true
+                        textRole: "label"
+                        valueRole: "seconds"
+                        model: [
+                            { label: qsTr("Every 30 seconds"), seconds: 30 },
+                            { label: qsTr("Every minute"), seconds: 60 },
+                            { label: qsTr("Every 5 minutes"), seconds: 300 },
+                            { label: qsTr("Every 15 minutes"), seconds: 900 },
+                            { label: qsTr("At each session"), seconds: 0 }
+                        ]
+                        Component.onCompleted: currentIndex = indexOfValue(pomo.images.interval)
+                        onActivated: pomo.setImageOption("interval", currentValue)
+                    }
+                }
+                Switch {
+                    Layout.fillWidth: true
+                    text: qsTr("Shuffle")
+                    checked: pomo.images.shuffle === true
+                    onToggled: pomo.setImageOption("shuffle", checked)
+                }
+                Switch {
+                    Layout.fillWidth: true
+                    text: qsTr("Fill the frame (crops the edges)")
+                    checked: pomo.images.crop === true
+                    onToggled: pomo.setImageOption("crop", checked)
+                }
+                Switch {
+                    Layout.fillWidth: true
+                    text: qsTr("Clock over the picture")
+                    checked: pomo.images.clockOver === true
+                    onToggled: pomo.setImageOption("clockOver", checked)
+                }
+                Switch {
+                    Layout.fillWidth: true
+                    text: qsTr("Reveal: blurred at first, sharp at the end")
+                    checked: pomo.images.reveal === true
+                    onToggled: pomo.setImageOption("reveal", checked)
+                }
+                Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    color: "#6c7079"
+                    font.pixelSize: 12
+                    text: qsTr("Pictures in a pauses subfolder are shown during breaks.")
                 }
 
                 SectionTitle { text: qsTr("SOUND") }

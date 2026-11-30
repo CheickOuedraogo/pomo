@@ -24,6 +24,7 @@ ApplicationWindow {
     readonly property real progress: 1 - pomo.remainingMs / (pomo.duration * 1000)
     readonly property string display: "Inter Display"
     readonly property var routine: pomo.routines[pomo.routineIndex] || {}
+    readonly property bool imageMode: pomo.images.enabled === true
 
     // "accent" in a routine means the Omarchy theme's accent, followed live.
     function resolve(raw) { return raw === "accent" || !raw ? theme.accent : raw }
@@ -75,6 +76,14 @@ ApplicationWindow {
         pomo.toggle()
     }
 
+    function toggleImageMode() { pomo.setImageOption("enabled", !imageMode) }
+
+    function sessionLabel() {
+        return pomo.phase === "work" ? qsTr("SESSION %1 / %2").arg(pomo.session).arg(pomo.sessions)
+             : pomo.phase === "short" ? qsTr("AFTER SESSION %1 / %2").arg(pomo.session).arg(pomo.sessions)
+             : qsTr("CYCLE COMPLETE")
+    }
+
     function pickRoutine(index) {
         flash.dismiss()
         pomo.selectRoutine(index)
@@ -100,6 +109,10 @@ ApplicationWindow {
     Shortcut { sequence: "Space"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: win.primary() }
     Shortcut { sequence: "R"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: pomo.reset() }
     Shortcut { sequence: "S"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: { flash.dismiss(); pomo.skip() } }
+    Shortcut { sequence: "I"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: win.toggleImageMode() }
+    Shortcut { sequence: "Left"; enabled: win.imageMode && !win.typing; context: Qt.ApplicationShortcut; onActivated: gallery.previous() }
+    Shortcut { sequence: "Right"; enabled: win.imageMode && !win.typing; context: Qt.ApplicationShortcut; onActivated: gallery.next() }
+    Shortcut { sequence: "P"; enabled: win.imageMode && !win.typing; context: Qt.ApplicationShortcut; onActivated: gallery.togglePin() }
     Shortcut { sequence: "H"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: history.open() }
     Shortcut { sequence: "F"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: win.visibility = win.visibility === Window.FullScreen ? Window.Windowed : Window.FullScreen }
     Shortcut { sequence: "Q"; enabled: !win.typing; context: Qt.ApplicationShortcut; onActivated: win.quit() }
@@ -176,6 +189,12 @@ ApplicationWindow {
                     : qsTr("%n sessions", "", pomo.todaySessions) + "  ·  " + win.focusTime(pomo.todayFocusSeconds)
                       + (pomo.streak > 1 ? "  ·  " + qsTr("%n-day streak", "", pomo.streak) : "")
             }
+            ToolButton {
+                text: win.imageMode ? qsTr("Timer") : qsTr("Pictures")
+                font.pixelSize: 13
+                focusPolicy: Qt.NoFocus
+                onClicked: win.toggleImageMode()
+            }
             ToolButton { text: qsTr("History"); font.pixelSize: 13; onClicked: history.open() }
             ToolButton { text: qsTr("Settings"); font.pixelSize: 13; onClicked: settings.open() }
             ToolButton { text: "?"; font.pixelSize: 15; onClicked: win.helpVisible = true }
@@ -197,7 +216,23 @@ ApplicationWindow {
             anchors { top: problem.visible ? problem.bottom : topBar.bottom; bottom: footer.top; left: parent.left; right: parent.right; margins: 12 }
         }
 
+        Loader {
+            anchors { fill: stage; leftMargin: 8; rightMargin: 8 }
+            active: win.imageMode
+            sourceComponent: ImageStage {
+                tint: win.tint
+                title: win.phaseLabel(pomo.phase)
+                clock: win.clock(pomo.remainingMs)
+                status: win.sessionLabel() + (pomo.running ? "" : "  ·  " + (pomo.started ? qsTr("Paused") : qsTr("Space to start")))
+                display: win.display
+                progress: win.progress
+                onBreak: pomo.phase !== "work"
+                onActivated: win.primary()
+            }
+        }
+
         ColumnLayout {
+            visible: !win.imageMode
             anchors.centerIn: stage
             width: stage.width - 24
             spacing: Math.min(stage.height * 0.04, 22)
@@ -245,9 +280,7 @@ ApplicationWindow {
 
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        text: pomo.phase === "work" ? qsTr("SESSION %1 / %2").arg(pomo.session).arg(pomo.sessions)
-                            : pomo.phase === "short" ? qsTr("AFTER SESSION %1 / %2").arg(pomo.session).arg(pomo.sessions)
-                            : qsTr("CYCLE COMPLETE")
+                        text: win.sessionLabel()
                         color: Qt.alpha(win.tint, 0.85)
                         font.pixelSize: Math.max(11, Math.round(ring.width * 0.04))
                         font.weight: Font.Bold

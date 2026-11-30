@@ -4,9 +4,12 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
+#include <QMap>
 #include <QSaveFile>
 #include <QSet>
 #include <QStandardPaths>
+
+#include <algorithm>
 
 Store::Store(const QString &configDirectory, const QString &dataDirectory)
     : m_configDirectory(configDirectory.isEmpty() ? QDir::homePath() + "/.config/pomo" : configDirectory),
@@ -31,6 +34,8 @@ QJsonObject Store::defaultConfig() {
         {"volume", 0.8},
         {"language", ""},
         {"routine", "focus"},
+        {"images", QJsonObject{{"enabled", false}, {"folder", ""}, {"interval", 60}, {"shuffle", true},
+                               {"crop", true}, {"clockOver", false}, {"reveal", false}}},
         {"routines", QJsonArray{
             routine("focus", "FOCUS", "accent", 25, 5, 15, 4),
             routine("deep", "DEEP WORK", "#f7768e", 50, 10, 20, 3),
@@ -50,6 +55,11 @@ QJsonObject Store::loadConfig() const {
     // Keys from 0.1, when work and breaks were separate presets.
     for (const char *old : {"presets", "longBreak", "longBreakEvery"})
         config.remove(old);
+    QJsonObject images = defaultConfig().value("images").toObject();
+    const QJsonObject savedImages = saved.value("images").toObject();
+    for (auto it = savedImages.begin(); it != savedImages.end(); ++it)
+        images.insert(it.key(), it.value());
+    config["images"] = images;
     if (config.value("routines").toArray().isEmpty())
         config["routines"] = defaultConfig().value("routines");
     return config;
@@ -122,6 +132,114 @@ int Store::streak(const QDate &today) const {
         day = day.addDays(-1);
     }
     return count;
+}
+
+QVariantMap Store::stats(int period, const QDate &today) const {
+    struct Day {
+        int seconds = 0;
+        QVariantList sessions;
+    };
+    struct Routine {
+        int seconds = 0;
+        int sessions = 0;
+        QString color;
+    };
+    QMap<QDate, Day> all;
+    QMap<QString, Routine> routines;
+    const QDate from = period > 0 ? today.addDays(1 - period) : QDate();
+    int sessions = 0, seconds = 0;
+
+    for (qsizetype i = 0; i < m_history.size(); ++i) {
+        const QJsonObject o = m_history.at(i).toObject();
+        const QDateTime end = QDateTime::fromString(o.value("end").toString(), Qt::ISODate);
+        if (!end.isValid())
+            continue;
+        const int length = o.value("seconds").toInt();
+        const QString name = o.value("name").toString(), color = o.value("color").toString();
+        Day &day = all[end.date()];
+        day.seconds += length;
+        day.sessions.prepend(QVariantMap{{"id", int(i)}, {"start", end.addSecs(-length).toString("HH:mm")},
+                                         {"end", end.toString("HH:mm")}, {"name", name},
+                                         {"color", color}, {"seconds", length}});
+        if (from.isValid() && end.date() < from)
+            continue;
+        ++sessions;
+        seconds += length;
+        Routine &routine = routines[name];
+        routine.seconds += length;
+        ++routine.sessions;
+        routine.color = color;
+    }
+
+    QVariantList days;
+    QString bestDate;
+    int bestSeconds = 0, longest = 0, run = 0;
+    QDate previous;
+    for (auto it = all.cbegin(); it != all.cend(); ++it) {
+        run = previous.isValid() && previous.addDays(1) == it.key() ? run + 1 : 1;
+        longest = qMax(longest, run);
+        previous = it.key();
+        if (from.isValid() && it.key() < from)
+            continue;
+        if (it->seconds > bestSeconds) {
+            bestSeconds = it->seconds;
+            bestDate = it.key().toString(Qt::ISODate);
+        }
+        days.prepend(QVariantMap{{"date", it.key().toString(Qt::ISODate)}, {"seconds", it->seconds},
+                                 {"sessions", it->sessions}});
+    }
+
+    QList<QVariantMap> split;
+    for (auto it = routines.cbegin(); it != routines.cend(); ++it)
+        split << QVariantMap{{"name", it.key()}, {"color", it->color}, {"seconds", it->seconds},
+                             {"sessions", it->sessions}};
+    std::sort(split.begin(), split.end(), [](const QVariantMap &a, const QVariantMap &b) {
+        return a.value("seconds").toInt() > b.value("seconds").toInt();
+    });
+    QVariantList byRoutine;
+    for (const QVariantMap &routine : std::as_const(split))
+        byRoutine << routine;
+
+    // Whole weeks from Monday, ending with the current one.
+    QVariantList heat;
+    int heatMax = 0;
+    for (QDate day = today.addDays(1 - today.dayOfWeek() - 7 * (heatWeeks - 1)); day <= today;
+         day = day.addDays(1)) {
+        const int total = all.value(day).seconds;
+        heatMax = qMax(heatMax, total);
+        heat << QVariantMap{{"date", day.toString(Qt::ISODate)}, {"seconds", total}};
+    }
+
+    return QVariantMap{{"sessions", sessions}, {"seconds", seconds}, {"activeDays", int(days.size())},
+                       {"average", days.isEmpty() ? 0 : seconds / int(days.size())},
+                       {"bestDate", bestDate}, {"bestSeconds", bestSeconds},
+                       {"streak", streak(today)}, {"longestStreak", longest},
+                       {"routines", byRoutine}, {"days", days}, {"heat", heat}, {"heatMax", heatMax}};
+}
+
+bool Store::removeSession(int id) {
+    if (id < 0 || id >= m_history.size())
+        return false;
+    QJsonArray history = m_history;
+    history.removeAt(id);
+    if (!writeAtomically(historyPath(), QJsonDocument(history).toJson(QJsonDocument::Compact)))
+        return false;
+    m_history = history;
+    return true;
+}
+
+bool Store::exportCsv(const QString &path) const {
+    auto quoted = [](QString text) { return '"' + text.replace('"', "\"\"") + '"'; };
+    QString csv = "date,start,end,minutes,routine\n";
+    for (const auto &entry : m_history) {
+        const QJsonObject o = entry.toObject();
+        const QDateTime end = QDateTime::fromString(o.value("end").toString(), Qt::ISODate);
+        const int length = o.value("seconds").toInt();
+        csv += QStringList{end.date().toString(Qt::ISODate), end.addSecs(-length).toString("HH:mm"),
+                           end.toString("HH:mm"), QString::number(qRound(length / 60.0)),
+                           quoted(o.value("name").toString())}.join(',') + '\n';
+    }
+    return writeAtomically(path, csv.toUtf8());
 }
 
 // Written beside the target, then renamed over it, so a crash mid-write never

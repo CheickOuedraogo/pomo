@@ -32,6 +32,7 @@ class Pomodoro : public QObject {
     Q_PROPERTY(bool autoStartWork READ autoStartWork WRITE setAutoStartWork NOTIFY settingsChanged)
     Q_PROPERTY(double volume READ volume WRITE setVolume NOTIFY settingsChanged)
     Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY settingsChanged)
+    Q_PROPERTY(QVariantMap images READ images NOTIFY settingsChanged)
     Q_PROPERTY(QString saveError READ saveError NOTIFY saveErrorChanged)
 
 public:
@@ -59,12 +60,14 @@ public:
     bool autoStartWork() const { return m_config.value("autoStartWork").toBool(); }
     double volume() const { return m_config.value("volume").toDouble(); }
     QString language() const { return m_config.value("language").toString(); }
+    QVariantMap images() const { return m_config.value("images").toObject().toVariantMap(); }
     QString saveError() const { return m_saveError; }
     void setAutoStartBreaks(bool on) { setSetting("autoStartBreaks", on); }
     void setAutoStartWork(bool on) { setSetting("autoStartWork", on); }
     void setVolume(double volume) { setSetting("volume", qBound(0.0, volume, 1.0)); }
     void setLanguage(const QString &code) { setSetting("language", code); }
 
+    Q_INVOKABLE void setImageOption(const QString &key, const QVariant &value);
     Q_INVOKABLE void toggle();
     Q_INVOKABLE void reset();
     Q_INVOKABLE void skip();
@@ -79,6 +82,11 @@ public:
     Q_INVOKABLE void removeRoutine(int index);
     Q_INVOKABLE int indexOf(const QString &id) const;
     Q_INVOKABLE QVariantList history(int days) const { return m_store->days(days); }
+    Q_INVOKABLE QVariantMap stats(int period) const { return m_store->stats(period); }
+    Q_INVOKABLE void removeSession(int id);
+    // Writes the whole history to the documents folder and returns the file's
+    // path, or an empty string when it can't be written.
+    Q_INVOKABLE QString exportHistory() const;
 
 signals:
     void routinesChanged();

@@ -1,4 +1,5 @@
 {
+  "%n days": { "one": "%n day", "other": "%n days" },
   "%n sessions": { "one": "%n session", "other": "%n sessions" },
   "%n-day streak": { "one": "%n-day streak", "other": "%n-day streak" }
 }
