@@ -1,3 +1,5 @@
+<p align="center"><img src="pkgbuild/pomo.svg" width="96" alt="Logo de Pomo"></p>
+
 # Pomo
 
 ![Pomo pendant une session FOCUS](docs/screenshot.png)
