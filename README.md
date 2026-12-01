@@ -27,7 +27,7 @@ Pour compiler depuis les sources, voir [Développement](#développement).
 | Touche  | Action                                          |
 |---------|-------------------------------------------------|
 | `Space` | Démarrer, mettre en pause, lancer la suite      |
-| `R`     | Recommencer l'étape en cours                    |
+| `R`     | Arrêter et recommencer l'étape en cours         |
 | `S`     | Passer à l'étape suivante                       |
 | `1`–`9` | Choisir une routine                             |
 | `I`     | Mode image                                      |
@@ -39,6 +39,9 @@ Pour compiler depuis les sources, voir [Développement](#développement).
 | `Esc`   | Fermer                                          |
 | `?`     | Raccourcis                                      |
 | `Q`     | Quitter                                         |
+
+Le bouton **Arrêter** (ou `R`), en haut, abandonne la session en cours sans
+rien enregistrer.
 
 ## Routines
 
@@ -58,7 +61,8 @@ seul après une pause.
 `pomo` de ton dossier d'images, ou d'un autre choisi dans les réglages,
 sous-dossiers compris. Elles défilent seules (ou à chaque session), et se
 changent aussi aux flèches, à la molette ou avec les boutons sur les côtés.
-Celles d'un sous-dossier `pauses` sont réservées aux pauses.
+Celles d'un sous-dossier `pauses` sont réservées aux pauses. Le petit rond en
+haut à droite de l'image (ou `P`) la garde affichée jusqu'à ce qu'on le relâche.
 
 Les réglages permettent aussi de rogner ou non l'image, de poser le chrono
 dessus, et de la révéler peu à peu : floue au début de la session, nette à la fin.

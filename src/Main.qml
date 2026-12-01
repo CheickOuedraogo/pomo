@@ -190,6 +190,13 @@ ApplicationWindow {
                       + (pomo.streak > 1 ? "  ·  " + qsTr("%n-day streak", "", pomo.streak) : "")
             }
             ToolButton {
+                visible: pomo.started
+                text: qsTr("Stop")
+                font.pixelSize: 13
+                focusPolicy: Qt.NoFocus
+                onClicked: { flash.dismiss(); pomo.reset() }
+            }
+            ToolButton {
                 text: win.imageMode ? qsTr("Timer") : qsTr("Pictures")
                 font.pixelSize: 13
                 focusPolicy: Qt.NoFocus

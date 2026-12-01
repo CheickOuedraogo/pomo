@@ -17,7 +17,7 @@ Rectangle {
         Repeater {
             model: [
                 ["Space", qsTr("Start, pause, or start the next session")],
-                ["R", qsTr("Restart the current phase")],
+                ["R", qsTr("Stop and restart the current phase")],
                 ["S", qsTr("Skip to the next phase")],
                 ["1 – 9", qsTr("Pick a routine")],
                 ["I", qsTr("Image mode")],

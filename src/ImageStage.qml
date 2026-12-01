@@ -210,10 +210,43 @@ Item {
             onClicked: gallery.next()
         }
 
+        // A small dot to hold the current picture, faint until hovered.
+        Rectangle {
+            id: pin
+            anchors { top: parent.top; right: counterChip.left; margins: 10; rightMargin: 6 }
+            visible: gallery.count > 0
+            width: 26
+            height: 26
+            radius: 13
+            color: "#b3000000"
+            opacity: gallery.pinned || mouse.containsMouse || pinMouse.containsMouse ? 0.95 : 0.3
+            Behavior on opacity { NumberAnimation { duration: 200 } }
+            Rectangle {
+                anchors.centerIn: parent
+                width: 10
+                height: 10
+                radius: 5
+                color: gallery.pinned ? stage.tint : "transparent"
+                border.width: 2
+                border.color: gallery.pinned ? stage.tint : "#f2f3f5"
+            }
+            MouseArea {
+                id: pinMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: gallery.togglePin()
+            }
+            ToolTip.visible: pinMouse.containsMouse
+            ToolTip.delay: 400
+            ToolTip.text: gallery.pinned ? qsTr("Release the picture") : qsTr("Keep this picture")
+        }
+
         // Which picture this is, and whether it is held.
         Rectangle {
+            id: counterChip
             anchors { top: parent.top; right: parent.right; margins: 10 }
-            visible: gallery.count > 0 && (mouse.containsMouse || gallery.pinned)
+            visible: gallery.count > 0 && (mouse.containsMouse || pinMouse.containsMouse || gallery.pinned)
             width: counter.implicitWidth + 20
             height: 26
             radius: 13

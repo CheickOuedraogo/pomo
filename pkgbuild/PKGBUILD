@@ -1,5 +1,5 @@
 pkgname=pomo
-pkgver=0.2.0
+pkgver=0.2.1
 pkgrel=1
 pkgdesc='A pomodoro timer that stays out of the way until it is time to stop'
 url='https://github.com/CheickOuedraogo/pomo'
