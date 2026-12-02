@@ -197,6 +197,15 @@ ApplicationWindow {
                 onClicked: { flash.dismiss(); pomo.reset() }
             }
             ToolButton {
+                text: qsTr("Skip")
+                font.pixelSize: 13
+                focusPolicy: Qt.NoFocus
+                ToolTip.visible: hovered
+                ToolTip.delay: 400
+                ToolTip.text: qsTr("Next: %1 · %2").arg(win.phaseLabel(win.nextPhase())).arg(qsTr("%1 min").arg(win.minutesOf(win.nextPhase())))
+                onClicked: { flash.dismiss(); pomo.skip() }
+            }
+            ToolButton {
                 text: win.imageMode ? qsTr("Timer") : qsTr("Pictures")
                 font.pixelSize: 13
                 focusPolicy: Qt.NoFocus
@@ -234,7 +243,11 @@ ApplicationWindow {
                 display: win.display
                 progress: win.progress
                 onBreak: pomo.phase !== "work"
+                running: pomo.running
+                started: pomo.started
                 onActivated: win.primary()
+                onSkipRequested: { flash.dismiss(); pomo.skip() }
+                onStopRequested: { flash.dismiss(); pomo.reset() }
             }
         }
 

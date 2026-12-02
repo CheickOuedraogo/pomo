@@ -95,7 +95,14 @@ void Pomodoro::reset() {
         emit runningChanged();
 }
 
-void Pomodoro::skip() { advance(); }
+// Skipping while the clock runs keeps it running, so jumping to the break
+// starts the break instead of leaving it waiting.
+void Pomodoro::skip() {
+    const bool wasRunning = running();
+    advance();
+    if (wasRunning)
+        start();
+}
 
 void Pomodoro::selectRoutine(int index) {
     if (index < 0 || index >= m_routines.size())

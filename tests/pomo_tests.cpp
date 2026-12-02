@@ -115,6 +115,20 @@ private slots:
         QCOMPARE(pomo.todaySessions(), 0);
     }
 
+    void skippingKeepsTheClockRunning()
+    {
+        QTemporaryDir dir;
+        Store store(dir.path() + "/config", dir.path() + "/data");
+        Pomodoro pomo(&store);
+        pomo.skip();
+        QVERIFY(!pomo.running());
+        pomo.toggle();
+        pomo.skip();
+        QCOMPARE(pomo.phase(), QString("work"));
+        QVERIFY(pomo.running());
+        QCOMPARE(pomo.todaySessions(), 0);
+    }
+
     void switchingRoutineRestartsTheCycleAndIsRemembered()
     {
         QTemporaryDir dir;

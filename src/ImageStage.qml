@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Effects
 import QtQuick.Layouts
+import QtQuick.Controls.Material
 
 // Image mode: the clock above (or over) one big picture from the folder.
 Item {
@@ -13,7 +14,11 @@ Item {
     property string display
     property real progress: 0
     property bool onBreak: false
+    property bool running: false
+    property bool started: false
     signal activated()
+    signal skipRequested()
+    signal stopRequested()
 
     readonly property var options: pomo.images
     readonly property bool over: options.clockOver === true
@@ -137,7 +142,17 @@ Item {
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             property real turned: 0
-            onClicked: stage.activated()
+            property real pressX: 0
+            property bool swiped: false
+            onPressed: mouse => { pressX = mouse.x; swiped = false }
+            // Dragging sideways flips through the pictures.
+            onPositionChanged: mouse => {
+                if (!pressed || swiped || Math.abs(mouse.x - pressX) < 70)
+                    return
+                swiped = true
+                mouse.x > pressX ? gallery.previous() : gallery.next()
+            }
+            onClicked: if (!swiped) stage.activated()
             onWheel: wheel => {
                 turned += wheel.angleDelta.y || wheel.angleDelta.x
                 if (Math.abs(turned) < 120)
@@ -210,25 +225,47 @@ Item {
             onClicked: gallery.next()
         }
 
-        // A small dot to hold the current picture, faint until hovered.
+        // Timer controls, shown while the pointer is over the picture.
+        Row {
+            id: bar
+            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: stage.over ? 96 : 14 }
+            spacing: 8
+            opacity: mouse.containsMouse || barHover.hovered ? 1 : 0
+            visible: opacity > 0
+            Behavior on opacity { NumberAnimation { duration: 200 } }
+            HoverHandler { id: barHover }
+            component Pill: RoundButton {
+                focusPolicy: Qt.NoFocus
+                font.pixelSize: 14
+                flat: false
+                Material.background: "#cc000000"
+                Material.foreground: "#f2f3f5"
+            }
+            Pill { text: stage.running ? "❚❚" : "▶"; onClicked: stage.activated() }
+            Pill { text: "⏭"; onClicked: stage.skipRequested() }
+            Pill { visible: stage.started; text: "■"; onClicked: stage.stopRequested() }
+        }
+
+        // A tiny dot to hold the current picture: almost invisible until the
+        // picture is hovered, and only a quiet filled dot once held.
         Rectangle {
             id: pin
-            anchors { top: parent.top; right: counterChip.left; margins: 10; rightMargin: 6 }
+            anchors { top: parent.top; right: parent.right; margins: 8 }
             visible: gallery.count > 0
-            width: 26
-            height: 26
-            radius: 13
-            color: "#b3000000"
-            opacity: gallery.pinned || mouse.containsMouse || pinMouse.containsMouse ? 0.95 : 0.3
+            width: 22
+            height: 22
+            radius: 11
+            color: pinMouse.containsMouse ? "#99000000" : "transparent"
+            opacity: pinMouse.containsMouse ? 0.95 : mouse.containsMouse ? 0.5 : gallery.pinned ? 0.35 : 0
             Behavior on opacity { NumberAnimation { duration: 200 } }
             Rectangle {
                 anchors.centerIn: parent
-                width: 10
-                height: 10
-                radius: 5
-                color: gallery.pinned ? stage.tint : "transparent"
-                border.width: 2
-                border.color: gallery.pinned ? stage.tint : "#f2f3f5"
+                width: 8
+                height: 8
+                radius: 4
+                color: gallery.pinned ? "#f2f3f5" : "transparent"
+                border.width: 1.5
+                border.color: "#f2f3f5"
             }
             MouseArea {
                 id: pinMouse
@@ -239,25 +276,8 @@ Item {
             }
             ToolTip.visible: pinMouse.containsMouse
             ToolTip.delay: 400
-            ToolTip.text: gallery.pinned ? qsTr("Release the picture") : qsTr("Keep this picture")
-        }
-
-        // Which picture this is, and whether it is held.
-        Rectangle {
-            id: counterChip
-            anchors { top: parent.top; right: parent.right; margins: 10 }
-            visible: gallery.count > 0 && (mouse.containsMouse || pinMouse.containsMouse || gallery.pinned)
-            width: counter.implicitWidth + 20
-            height: 26
-            radius: 13
-            color: "#b3000000"
-            Text {
-                id: counter
-                anchors.centerIn: parent
-                text: (gallery.pinned ? qsTr("Pinned") + " · " : "") + gallery.position + " / " + gallery.count
-                color: "#f2f3f5"
-                font.pixelSize: 12
-            }
+            ToolTip.text: (gallery.pinned ? qsTr("Release the picture") : qsTr("Keep this picture"))
+                          + "  ·  " + gallery.position + " / " + gallery.count
         }
     }
 }
