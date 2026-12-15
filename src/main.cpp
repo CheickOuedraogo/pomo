@@ -44,6 +44,9 @@ int main(int argc, char *argv[]) {
                          chime.sessionFinished(phase, routineName, nextPhase, pomo.volume());
                      });
 
+    // However the app is closed, the time already worked is kept.
+    QObject::connect(&app, &QCoreApplication::aboutToQuit, &pomo, &Pomodoro::keepWork);
+
     Gallery gallery;
     auto configureGallery = [&] {
         const QVariantMap images = pomo.images();

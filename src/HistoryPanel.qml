@@ -37,6 +37,10 @@ Drawer {
         const text = dateOf(iso).toLocaleDateString(Qt.locale(), "dddd d MMMM")
         return text.charAt(0).toUpperCase() + text.slice(1)
     }
+    // Cut-short sessions add time but aren't counted, so a day can have none.
+    function totals(sessions, seconds) {
+        return (sessions > 0 ? qsTr("%n sessions", "", sessions) + " · " : "") + formatDuration(seconds)
+    }
     function dayTitle(iso) {
         if (week.length > 1 && iso === week[week.length - 1].date)
             return qsTr("Today")
@@ -52,8 +56,8 @@ Drawer {
 
     component SectionTitle: Label {
         Layout.leftMargin: 20
-        Layout.topMargin: 18
-        Layout.bottomMargin: 8
+        Layout.topMargin: 28
+        Layout.bottomMargin: 10
         font.pixelSize: 12
         font.weight: Font.Bold
         font.letterSpacing: 1.5
@@ -114,12 +118,14 @@ Drawer {
                 spacing: 6
                 Repeater {
                     model: [[7, qsTr("7 days")], [30, qsTr("30 days")], [365, qsTr("1 year")], [0, qsTr("All")]]
-                    Button {
+                    PillButton {
                         required property var modelData
                         Layout.fillWidth: true
+                        Layout.preferredWidth: 1
+                        leftPadding: 4
+                        rightPadding: 4
                         text: modelData[1]
-                        flat: panel.period !== modelData[0]
-                        highlighted: panel.period === modelData[0]
+                        filled: panel.period === modelData[0]
                         onClicked: panel.period = modelData[0]
                     }
                 }
@@ -128,7 +134,7 @@ Drawer {
             GridLayout {
                 Layout.fillWidth: true
                 Layout.margins: 20
-                Layout.topMargin: 8
+                Layout.topMargin: 12
                 Layout.bottomMargin: 0
                 columns: 3
                 columnSpacing: 8
@@ -248,7 +254,7 @@ Drawer {
                             font.weight: Font.DemiBold
                         }
                         Label {
-                            text: qsTr("%n sessions", "", modelData.sessions) + " · " + panel.formatDuration(modelData.seconds)
+                            text: panel.totals(modelData.sessions, modelData.seconds)
                                   + " · " + Math.round(100 * modelData.seconds / Math.max(1, panel.stats.seconds)) + " %"
                             color: "#8a8f98"
                             font.pixelSize: 12
@@ -301,7 +307,7 @@ Drawer {
                             font.pixelSize: 14
                         }
                         Label {
-                            text: qsTr("%n sessions", "", modelData.sessions.length) + " · " + panel.formatDuration(modelData.seconds)
+                            text: panel.totals(modelData.finished, modelData.seconds)
                             color: "#8a8f98"
                             font.pixelSize: 12
                         }
@@ -338,6 +344,12 @@ Drawer {
                                     font.pixelSize: 13
                                 }
                                 Label {
+                                    visible: row.modelData.partial
+                                    text: qsTr("cut short")
+                                    color: "#6c7079"
+                                    font.pixelSize: 12
+                                }
+                                Label {
                                     text: Math.round(row.modelData.seconds / 60) + " min"
                                     color: "#8a8f98"
                                     font.pixelSize: 13
@@ -360,16 +372,15 @@ Drawer {
                 }
             }
 
-            Button {
+            PillButton {
                 Layout.alignment: Qt.AlignHCenter
                 visible: panel.stats.days.length > panel.listed
-                flat: true
                 text: qsTr("Show older days")
                 onClicked: panel.listed += 14
             }
-            Button {
+            PillButton {
                 Layout.leftMargin: 20
-                Layout.topMargin: 8
+                Layout.topMargin: 12
                 text: qsTr("Export to CSV")
                 onClicked: {
                     const path = pomo.exportHistory()

@@ -9,7 +9,8 @@
 #include "store.h"
 
 // The timer walks one routine's cycle: work, a short break, work, and so on
-// for `sessions` work blocks, then a long break, then the cycle starts over.
+// for `sessions` work blocks, then a long break. The clock then stops on block 1
+// of a fresh cycle: auto-start chains phases within a cycle, never cycles.
 // Exposed to QML as `pomo`; sound and notifications hang off sessionFinished
 // in main.cpp, so this class stays testable offscreen.
 class Pomodoro : public QObject {
@@ -71,6 +72,10 @@ public:
     Q_INVOKABLE void toggle();
     Q_INVOKABLE void reset();
     Q_INVOKABLE void skip();
+    // Saves the time worked so far in a phase that is about to be abandoned.
+    // Called before a skip, a routine switch and quitting; reset() is the one
+    // way to throw a session away.
+    void keepWork();
     // Switches routine and starts its cycle from the first work block.
     Q_INVOKABLE void selectRoutine(int index);
     // Ends the current phase as if its time ran out. The ticker calls it;
@@ -96,14 +101,22 @@ signals:
     void historyChanged();
     void settingsChanged();
     void saveErrorChanged();
+    // Part of a session was saved by keepWork().
+    void workKept(int seconds);
+    // The long break ran out, after sessionFinished. The totals cover the whole
+    // cycle, sessions cut short included in the time only.
+    void cycleFinished(int sessions, int seconds);
     void sessionFinished(const QString &phase, const QString &routineName, const QString &nextPhase,
                          const QString &nextColor, bool nextStarted);
 
 private:
+    friend class PomoTests;
+
     QVariant field(const QString &key) const;
     int minutesFor(const QString &phase) const;
     void enter(const QString &phase, int session);
     void advance();
+    void startCycle();
     void start();
     void pause();
     void tick();
@@ -118,6 +131,10 @@ private:
     int m_session = 1;
     int m_duration = 0;
     qint64 m_spentMs = 0;
+    // Shorter stretches are misclicks, not work.
+    static constexpr int minKeptSeconds = 60;
+    int m_cycleSessions = 0;
+    int m_cycleSeconds = 0;
     QElapsedTimer m_clock;
     QTimer m_ticker;
     QString m_saveError;

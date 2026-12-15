@@ -66,7 +66,13 @@ void Pomodoro::advance() {
     else if (m_phase == "short")
         enter("work", m_session + 1);
     else
-        enter("work", 1);
+        startCycle();
+}
+
+void Pomodoro::startCycle() {
+    m_cycleSessions = 0;
+    m_cycleSeconds = 0;
+    enter("work", 1);
 }
 
 void Pomodoro::start() {
@@ -96,20 +102,40 @@ void Pomodoro::reset() {
 }
 
 // Skipping while the clock runs keeps it running, so jumping to the break
-// starts the break instead of leaving it waiting.
+// starts the break instead of leaving it waiting. Skipping the long break ends
+// the cycle, which always stops the clock.
 void Pomodoro::skip() {
     const bool wasRunning = running();
+    const bool cycleEnds = m_phase == "long";
+    keepWork();
     advance();
-    if (wasRunning)
+    if (wasRunning && !cycleEnds)
         start();
+}
+
+void Pomodoro::keepWork() {
+    if (m_phase != "work")
+        return;
+    const int seconds = m_duration - (remainingMs() + 999) / 1000;
+    if (seconds < minKeptSeconds)
+        return;
+    m_store->recordSession(routineName(), color(), seconds, QDateTime::currentDateTime(), true);
+    m_cycleSeconds += seconds;
+    // Counted from zero again, so the same minutes are never saved twice.
+    m_spentMs = 0;
+    if (running())
+        m_clock.restart();
+    emit historyChanged();
+    emit workKept(seconds);
 }
 
 void Pomodoro::selectRoutine(int index) {
     if (index < 0 || index >= m_routines.size())
         return;
+    keepWork();
     m_index = index;
     setSetting("routine", field("id").toJsonValue());
-    enter("work", 1);
+    startCycle();
 }
 
 void Pomodoro::tick() {
@@ -122,14 +148,20 @@ void Pomodoro::complete() {
     const QString finished = m_phase;
     if (finished == "work") {
         m_store->recordSession(routineName(), color(), m_duration);
+        ++m_cycleSessions;
+        m_cycleSeconds += m_duration;
         emit historyChanged();
     }
 
+    const bool cycleEnds = finished == "long";
+    const int cycleSessions = m_cycleSessions, cycleSeconds = m_cycleSeconds;
     advance();
-    const bool autoStart = m_phase == "work" ? autoStartWork() : autoStartBreaks();
+    const bool autoStart = !cycleEnds && (m_phase == "work" ? autoStartWork() : autoStartBreaks());
     if (autoStart)
         start();
     emit sessionFinished(finished, routineName(), m_phase, color(), autoStart);
+    if (cycleEnds)
+        emit cycleFinished(cycleSessions, cycleSeconds);
 }
 
 void Pomodoro::updateRoutine(int index, const QString &key, const QVariant &value) {
@@ -167,6 +199,11 @@ void Pomodoro::addRoutine() {
 void Pomodoro::removeRoutine(int index) {
     if (index < 0 || index >= m_routines.size() || m_routines.size() <= 1)
         return;
+    // While the routine still has its name and colour.
+    if (index == m_index) {
+        keepWork();
+        enter(m_phase, m_session);
+    }
     m_routines.removeAt(index);
     save();
     emit routinesChanged();

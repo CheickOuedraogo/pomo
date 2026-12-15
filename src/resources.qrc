@@ -1,6 +1,7 @@
 <RCC>
     <qresource prefix="/">
         <file alias="Main.qml">Main.qml</file>
+        <file alias="PillButton.qml">PillButton.qml</file>
         <file alias="TimerRing.qml">TimerRing.qml</file>
         <file alias="EndFlash.qml">EndFlash.qml</file>
         <file alias="HelpOverlay.qml">HelpOverlay.qml</file>

@@ -11,11 +11,15 @@ Drawer {
     property var resolve
     readonly property var swatches: ["accent", "#f7768e", "#ff9e64", "#e0af68", "#9ece6a", "#7dcfff", "#bb9af7"]
 
+    // The routine whose fields are unfolded, or -1.
+    property int expanded: -1
+
     Material.roundedScale: theme.radius
     background: Rectangle { color: "#141519" }
 
     component SectionTitle: Label {
-        Layout.topMargin: 18
+        Layout.topMargin: 28
+        Layout.bottomMargin: 4
         font.pixelSize: 12
         font.weight: Font.Bold
         font.letterSpacing: 1.5
@@ -87,6 +91,7 @@ Drawer {
                         required property int index
                         readonly property var routine: pomo.routines[index] || {}
                         readonly property bool current: index === pomo.routineIndex
+                        readonly property bool open: panel.expanded === index
                         Layout.fillWidth: true
                         Layout.topMargin: 6
                         implicitHeight: cardColumn.implicitHeight + 24
@@ -99,32 +104,58 @@ Drawer {
                             anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
                             spacing: 8
 
+                            // The summary; a click unfolds the rest.
                             RowLayout {
                                 Layout.fillWidth: true
-                                TextField {
+                                spacing: 10
+                                Rectangle { implicitWidth: 10; implicitHeight: 10; radius: 5; color: panel.resolve(card.routine.color) }
+                                ColumnLayout {
                                     Layout.fillWidth: true
-                                    placeholderText: qsTr("Name")
-                                    text: card.routine.name || ""
-                                    color: panel.resolve(card.routine.color)
-                                    font.weight: Font.Bold
-                                    onEditingFinished: if (text.trim() !== "") pomo.updateRoutine(card.index, "name", text.trim())
+                                    spacing: 2
+                                    TapHandler { onTapped: panel.expanded = card.open ? -1 : card.index }
+                                    Label {
+                                        Layout.fillWidth: true
+                                        text: card.routine.name || ""
+                                        elide: Text.ElideRight
+                                        font.pixelSize: 14
+                                        font.weight: Font.Bold
+                                    }
+                                    Label {
+                                        text: card.routine.work + "′ · " + card.routine.shortBreak + "′ · " + card.routine.longBreak + "′  ×" + card.routine.sessions
+                                        color: "#8a8f98"
+                                        font.pixelSize: 12
+                                    }
                                 }
-                                Button {
-                                    text: card.current ? qsTr("In use") : qsTr("Use")
-                                    enabled: !card.current
-                                    flat: true
+                                Label {
+                                    visible: card.current
+                                    text: qsTr("In use")
+                                    color: panel.resolve(card.routine.color)
+                                    font.pixelSize: 13
+                                }
+                                PillButton {
+                                    visible: !card.current
+                                    implicitHeight: 32
+                                    text: qsTr("Use")
                                     onClicked: pomo.selectRoutine(card.index)
                                 }
-                                ToolButton {
-                                    text: "✕"
-                                    enabled: pomo.routines.length > 1
-                                    onClicked: pomo.removeRoutine(card.index)
-                                    ToolTip.visible: hovered
-                                    ToolTip.text: qsTr("Delete")
+                                PillButton {
+                                    implicitHeight: 32
+                                    text: card.open ? qsTr("Close") : qsTr("Edit")
+                                    onClicked: panel.expanded = card.open ? -1 : card.index
                                 }
                             }
 
+                            TextField {
+                                Layout.fillWidth: true
+                                Layout.topMargin: 8
+                                visible: card.open
+                                placeholderText: qsTr("Name")
+                                text: card.routine.name || ""
+                                onEditingFinished: if (text.trim() !== "") pomo.updateRoutine(card.index, "name", text.trim())
+                            }
+
                             Row {
+                                visible: card.open
                                 spacing: 8
                                 Repeater {
                                     model: panel.swatches
@@ -145,7 +176,9 @@ Drawer {
 
                             GridLayout {
                                 Layout.fillWidth: true
-                                columns: 2
+                                visible: card.open
+                                // Side by side, the number fields need this much room.
+                                columns: panel.width < 440 ? 1 : 2
                                 columnSpacing: 12
                                 rowSpacing: 6
                                 Length {
@@ -171,15 +204,28 @@ Drawer {
                                     onEdited: v => pomo.updateRoutine(card.index, "longBreak", v)
                                 }
                             }
+                            PillButton {
+                                Layout.alignment: Qt.AlignRight
+                                Layout.topMargin: 4
+                                visible: card.open && pomo.routines.length > 1
+                                implicitHeight: 32
+                                text: qsTr("Delete")
+                                onClicked: {
+                                    panel.expanded = -1
+                                    pomo.removeRoutine(card.index)
+                                }
+                            }
                         }
                     }
                 }
 
-                Button {
-                    Layout.topMargin: 4
+                PillButton {
+                    Layout.topMargin: 8
                     text: qsTr("+ New routine")
-                    flat: true
-                    onClicked: pomo.addRoutine()
+                    onClicked: {
+                        pomo.addRoutine()
+                        panel.expanded = pomo.routines.length - 1
+                    }
                 }
 
                 SectionTitle { text: qsTr("CYCLE") }
@@ -191,9 +237,18 @@ Drawer {
                 }
                 Switch {
                     Layout.fillWidth: true
-                    text: qsTr("Start work automatically after a break")
+                    text: qsTr("Start work automatically after a short break")
                     checked: pomo.autoStartWork
                     onToggled: pomo.autoStartWork = checked
+                }
+                Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    color: "#6c7079"
+                    font.pixelSize: 12
+                    text: pomo.autoStartBreaks && pomo.autoStartWork
+                        ? qsTr("The whole cycle runs on its own, then the timer stops.")
+                        : qsTr("After the long break, the cycle is over and the timer stops.")
                 }
 
                 SectionTitle { text: qsTr("PICTURES") }
@@ -211,16 +266,14 @@ Drawer {
                     text: pomo.images.folder || gallery.folder || qsTr("Default folder: pomo, in your pictures")
                 }
                 RowLayout {
-                    Button { text: qsTr("Choose folder…"); flat: true; onClicked: folderDialog.open() }
-                    Button {
+                    PillButton { text: qsTr("Choose folder…"); onClicked: folderDialog.open() }
+                    PillButton {
                         text: qsTr("Open folder")
-                        flat: true
                         enabled: pomo.images.enabled === true
                         onClicked: Qt.openUrlExternally(gallery.folderUrl)
                     }
-                    Button {
+                    PillButton {
                         text: qsTr("Default")
-                        flat: true
                         visible: !!pomo.images.folder
                         onClicked: pomo.setImageOption("folder", "")
                     }
@@ -251,13 +304,13 @@ Drawer {
                 }
                 Switch {
                     Layout.fillWidth: true
-                    text: qsTr("Fill the frame (crops the edges)")
+                    text: qsTr("Fill the window (crops the edges)")
                     checked: pomo.images.crop === true
                     onToggled: pomo.setImageOption("crop", checked)
                 }
                 Switch {
                     Layout.fillWidth: true
-                    text: qsTr("Clock over the picture")
+                    text: qsTr("Big clock in the middle of the picture")
                     checked: pomo.images.clockOver === true
                     onToggled: pomo.setImageOption("clockOver", checked)
                 }

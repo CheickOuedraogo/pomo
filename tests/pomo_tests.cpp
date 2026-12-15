@@ -105,14 +105,121 @@ private slots:
         QVERIFY(!pomo.running());
     }
 
-    void skippingRecordsNothing()
+    void autoStartStopsAtTheEndOfTheCycle()
+    {
+        QTemporaryDir dir;
+        Store store(dir.path() + "/config", dir.path() + "/data");
+        Pomodoro pomo(&store);
+        pomo.setAutoStartWork(true);
+        pomo.updateRoutine(0, "sessions", 2);
+        QSignalSpy cycles(&pomo, &Pomodoro::cycleFinished);
+        for (int cycle = 0; cycle < 2; ++cycle) {
+            // work, break, work: each starts the next one.
+            for (int i = 0; i < 3; ++i) {
+                pomo.complete();
+                QVERIFY(pomo.running());
+            }
+            QCOMPARE(pomo.phase(), QString("long"));
+            QCOMPARE(cycles.size(), cycle);
+            pomo.complete();
+            QCOMPARE(pomo.phase(), QString("work"));
+            QCOMPARE(pomo.session(), 1);
+            QVERIFY(!pomo.started());
+            // The totals start over with each cycle.
+            QCOMPARE(cycles.last().at(0).toInt(), 2);
+            QCOMPARE(cycles.last().at(1).toInt(), 50 * 60);
+        }
+    }
+
+    void skippingTheLongBreakStopsTheClock()
+    {
+        QTemporaryDir dir;
+        Store store(dir.path() + "/config", dir.path() + "/data");
+        Pomodoro pomo(&store);
+        pomo.updateRoutine(0, "sessions", 1);
+        pomo.complete();
+        QCOMPARE(pomo.phase(), QString("long"));
+        QVERIFY(pomo.running());
+        pomo.skip();
+        QCOMPARE(pomo.phase(), QString("work"));
+        QVERIFY(!pomo.started());
+    }
+
+    // The clock is real, so these set the time spent instead of waiting.
+    void skippingKeepsTheTimeWorked()
+    {
+        QTemporaryDir dir;
+        {
+            Store store(dir.path() + "/config", dir.path() + "/data");
+            Pomodoro pomo(&store);
+            QSignalSpy kept(&pomo, &Pomodoro::workKept);
+            pomo.toggle();
+            pomo.m_spentMs = 12 * 60 * 1000;
+            pomo.skip();
+            QCOMPARE(pomo.phase(), QString("short"));
+            QVERIFY(pomo.running());
+            QCOMPARE(pomo.duration(), 5 * 60);
+            QCOMPARE(kept.size(), 1);
+
+            // A break that is skipped isn't work.
+            pomo.m_spentMs = 3 * 60 * 1000;
+            pomo.skip();
+            QCOMPARE(pomo.todayFocusSeconds(), 12 * 60);
+            QCOMPARE(pomo.todaySessions(), 0);
+            QCOMPARE(pomo.streak(), 1);
+        }
+        Store reopened(dir.path() + "/config", dir.path() + "/data");
+        QCOMPARE(reopened.focusSecondsOn(QDate::currentDate()), 12 * 60);
+        const QVariantMap stats = reopened.stats(7);
+        QCOMPARE(stats.value("seconds").toInt(), 12 * 60);
+        QCOMPARE(stats.value("sessions").toInt(), 0);
+        const QVariantMap day = stats.value("days").toList().at(0).toMap();
+        QCOMPARE(day.value("finished").toInt(), 0);
+        QVERIFY(day.value("sessions").toList().at(0).toMap().value("partial").toBool());
+    }
+
+    void skippingWhilePausedKeepsTheTimeWorked()
+    {
+        QTemporaryDir dir;
+        Store store(dir.path() + "/config", dir.path() + "/data");
+        Pomodoro pomo(&store);
+        pomo.m_spentMs = 10 * 60 * 1000;
+        pomo.skip();
+        QVERIFY(!pomo.running());
+        QCOMPARE(pomo.todayFocusSeconds(), 10 * 60);
+    }
+
+    void misclicksAndStopRecordNothing()
     {
         QTemporaryDir dir;
         Store store(dir.path() + "/config", dir.path() + "/data");
         Pomodoro pomo(&store);
         pomo.skip();
-        QCOMPARE(pomo.phase(), QString("short"));
-        QCOMPARE(pomo.todaySessions(), 0);
+        pomo.skip();
+        pomo.m_spentMs = 59 * 1000;
+        pomo.skip();
+        pomo.skip();
+        pomo.m_spentMs = 10 * 60 * 1000;
+        pomo.reset();
+        QCOMPARE(pomo.todayFocusSeconds(), 0);
+    }
+
+    void leavingARoutineKeepsTheTimeUnderItsName()
+    {
+        QTemporaryDir dir;
+        Store store(dir.path() + "/config", dir.path() + "/data");
+        Pomodoro pomo(&store);
+        pomo.m_spentMs = 10 * 60 * 1000;
+        pomo.selectRoutine(1);
+        pomo.m_spentMs = 20 * 60 * 1000;
+        pomo.removeRoutine(1);
+        // Quitting calls keepWork() once more, on a fresh phase.
+        pomo.keepWork();
+        QCOMPARE(pomo.todayFocusSeconds(), 30 * 60);
+        const QVariantList sessions = store.days(1).at(0).toMap().value("sessions").toList();
+        QCOMPARE(sessions.size(), 2);
+        QCOMPARE(sessions.at(0).toMap().value("name").toString(), QString("DEEP WORK"));
+        QCOMPARE(sessions.at(1).toMap().value("name").toString(), QString("FOCUS"));
     }
 
     void skippingKeepsTheClockRunning()

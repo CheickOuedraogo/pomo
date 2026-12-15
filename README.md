@@ -40,8 +40,15 @@ Pour compiler depuis les sources, voir [Développement](#développement).
 | `?`     | Raccourcis                                      |
 | `Q`     | Quitter                                         |
 
-Le bouton **Arrêter** (ou `R`), en haut, abandonne la session en cours sans
-rien enregistrer.
+Les boutons sous l'anneau font la même chose à la souris :
+
+- **Passer** (ou `S`) va à l'étape suivante et garde le temps déjà travaillé.
+  Changer de routine ou quitter le garde aussi.
+- **Arrêter** (ou `R`) recommence l'étape sans rien enregistrer.
+
+Une session interrompue ajoute son temps à l'historique, où elle est marquée
+« interrompue », mais ne compte pas comme une session terminée. En dessous
+d'une minute, rien n'est enregistré.
 
 ## Routines
 
@@ -53,19 +60,27 @@ travail 1 → pause → travail 2 → pause → travail 3 → pause → travail 
 La frise en bas de la fenêtre montre ce cycle, chaque bloc aussi large que sa
 durée. Le menu de la routine (ou `1`–`9`) en change, et les réglages (`,`) les
 modifient. Les pauses peuvent démarrer seules, et le travail peut reprendre
-seul après une pause.
+seul après une courte pause. Après la grande pause, le cycle est fini : pomo
+en affiche le bilan, revient à l'accueil et attend.
 
 ## Mode image
 
-`I` remplace l'anneau par une grande image. Les images viennent du dossier
+`I` remplace l'anneau par une image qui remplit toute la fenêtre, le chrono
+posé dans un coin. Pendant une session, si la souris ne bouge plus, tout le
+reste s'efface (barre du haut, pied de page, boutons, curseur) : il ne reste
+que l'image, le chrono et une fine barre de progression en bas. Bouger la
+souris fait tout revenir. Un clic démarre ou met en pause, un double-clic
+passe en plein écran. Les images viennent du dossier
 `pomo` de ton dossier d'images, ou d'un autre choisi dans les réglages,
 sous-dossiers compris. Elles défilent seules (ou à chaque session), et se
 changent aussi aux flèches, à la molette ou avec les boutons sur les côtés.
 Celles d'un sous-dossier `pauses` sont réservées aux pauses. Le petit rond en
 haut à droite de l'image (ou `P`) la garde affichée jusqu'à ce qu'on le relâche.
 
-Les réglages permettent aussi de rogner ou non l'image, de poser le chrono
-dessus, et de la révéler peu à peu : floue au début de la session, nette à la fin.
+Les réglages permettent aussi de rogner ou non l'image (entière, elle est
+bordée d'une copie floue d'elle-même plutôt que de bandes noires), de mettre
+un grand chrono au milieu, et de la révéler peu à peu : floue au début de la
+session, nette à la fin.
 
 ## Historique
 
@@ -79,7 +94,7 @@ se supprime avec `✕` (deux clics), et tout s'exporte en CSV dans les documents
 | Fichier                          | Contenu                               |
 |----------------------------------|---------------------------------------|
 | `~/.config/pomo/config.json`     | Routines et réglages                  |
-| `~/.local/share/pomo/history.json` | Sessions de travail terminées       |
+| `~/.local/share/pomo/history.json` | Sessions de travail                 |
 | `~/.local/share/pomo/sounds/`    | `work-end.wav`, `break-end.wav` perso |
 
 ## Développement

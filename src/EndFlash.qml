@@ -2,15 +2,17 @@ import QtQuick
 
 // The end of a session takes over the window in the next session's color, so
 // it's impossible to miss even out of the corner of an eye. When the next
-// session started on its own it fades after a few seconds; otherwise it waits
-// for Space, a click, or Escape.
+// session started on its own, or the cycle is over, it fades after a few
+// seconds; otherwise it waits for Space, a click, or Escape.
 Rectangle {
     id: flash
     property string display
     property bool shown: false
-    property bool nextStarted: false
+    // Milliseconds before it fades on its own; 0 waits for the user.
+    property int fadeAfter: 0
     property string doneText
     property string nextName
+    property string footnote
     signal startRequested()
 
     readonly property color foreground: {
@@ -21,13 +23,16 @@ Rectangle {
     visible: opacity > 0
     opacity: 0
 
-    function show(done, next, nextColor, started) {
+    function show(done, next, nextColor, note, fade) {
         doneText = done
         nextName = next
-        nextStarted = started
+        footnote = note
+        fadeAfter = fade
         color = nextColor
         shown = true
-        hideTimer.running = started
+        hideTimer.stop()
+        if (fade > 0)
+            hideTimer.start()
         enter.restart()
     }
 
@@ -40,7 +45,7 @@ Rectangle {
         leave.restart()
     }
 
-    Timer { id: hideTimer; interval: 4500; onTriggered: flash.dismiss() }
+    Timer { id: hideTimer; interval: flash.fadeAfter; onTriggered: flash.dismiss() }
 
     // Two quick pulses, then the colour holds.
     SequentialAnimation {
@@ -117,7 +122,7 @@ Rectangle {
         Text {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
-            text: flash.nextStarted ? qsTr("Started") : qsTr("Space to start")
+            text: flash.footnote
             color: flash.foreground
             opacity: 0.75
             font.pixelSize: Math.max(13, Math.round(flash.width * 0.026))
@@ -127,6 +132,6 @@ Rectangle {
     MouseArea {
         anchors.fill: parent
         enabled: flash.shown
-        onClicked: flash.nextStarted ? flash.dismiss() : flash.startRequested()
+        onClicked: flash.fadeAfter > 0 ? flash.dismiss() : flash.startRequested()
     }
 }

@@ -69,17 +69,24 @@ bool Store::saveConfig(const QJsonObject &config) const {
     return writeAtomically(configPath(), QJsonDocument(config).toJson(QJsonDocument::Indented));
 }
 
-void Store::recordSession(const QString &name, const QString &color, int seconds, const QDateTime &end) {
-    m_history.append(QJsonObject{{"end", end.toString(Qt::ISODate)}, {"name", name}, {"color", color},
-                                 {"seconds", seconds}});
+void Store::recordSession(const QString &name, const QString &color, int seconds, const QDateTime &end,
+                          bool partial) {
+    QJsonObject entry{{"end", end.toString(Qt::ISODate)}, {"name", name}, {"color", color},
+                      {"seconds", seconds}};
+    if (partial)
+        entry["partial"] = true;
+    m_history.append(entry);
     writeAtomically(historyPath(), QJsonDocument(m_history).toJson(QJsonDocument::Compact));
 }
 
 int Store::sessionsOn(const QDate &day) const {
     int count = 0;
-    for (const auto &entry : m_history)
-        if (QDateTime::fromString(entry.toObject().value("end").toString(), Qt::ISODate).date() == day)
+    for (const auto &entry : m_history) {
+        const QJsonObject o = entry.toObject();
+        if (!o.value("partial").toBool()
+            && QDateTime::fromString(o.value("end").toString(), Qt::ISODate).date() == day)
             ++count;
+    }
     return count;
 }
 
@@ -137,6 +144,7 @@ int Store::streak(const QDate &today) const {
 QVariantMap Store::stats(int period, const QDate &today) const {
     struct Day {
         int seconds = 0;
+        int finished = 0;
         QVariantList sessions;
     };
     struct Routine {
@@ -156,18 +164,21 @@ QVariantMap Store::stats(int period, const QDate &today) const {
             continue;
         const int length = o.value("seconds").toInt();
         const QString name = o.value("name").toString(), color = o.value("color").toString();
+        const bool partial = o.value("partial").toBool();
         Day &day = all[end.date()];
+        day.finished += !partial;
         day.seconds += length;
         day.sessions.prepend(QVariantMap{{"id", int(i)}, {"start", end.addSecs(-length).toString("HH:mm")},
                                          {"end", end.toString("HH:mm")}, {"name", name},
-                                         {"color", color}, {"seconds", length}});
+                                         {"color", color}, {"seconds", length},
+                                         {"partial", partial}});
         if (from.isValid() && end.date() < from)
             continue;
-        ++sessions;
+        sessions += !partial;
         seconds += length;
         Routine &routine = routines[name];
         routine.seconds += length;
-        ++routine.sessions;
+        routine.sessions += !partial;
         routine.color = color;
     }
 
@@ -186,7 +197,7 @@ QVariantMap Store::stats(int period, const QDate &today) const {
             bestDate = it.key().toString(Qt::ISODate);
         }
         days.prepend(QVariantMap{{"date", it.key().toString(Qt::ISODate)}, {"seconds", it->seconds},
-                                 {"sessions", it->sessions}});
+                                 {"finished", it->finished}, {"sessions", it->sessions}});
     }
 
     QList<QVariantMap> split;

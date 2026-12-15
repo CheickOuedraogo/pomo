@@ -39,9 +39,9 @@ void Chime::sessionFinished(const QString &phase, const QString &routineName, co
     if (QStandardPaths::findExecutable("notify-send").isEmpty())
         return;
     const QString title = phase == "work" ? tr("%1 done").arg(routineName)
-                        : phase == "short" ? tr("Break is over") : tr("Long break is over");
+                        : phase == "short" ? tr("Break is over") : tr("Cycle complete");
     const QString next = nextPhase == "work" ? routineName
                        : nextPhase == "short" ? tr("BREAK") : tr("LONG BREAK");
     QProcess::startDetached("notify-send", {"--app-name=Pomo", "--icon=pomo", "--expire-time=6000",
-                                            title, tr("Next: %1").arg(next)});
+                                            title, phase == "long" ? tr("Long break is over") : tr("Next: %1").arg(next)});
 }
